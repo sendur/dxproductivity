@@ -41,6 +41,25 @@ export const TIME_WINDOWS: { value: TimeWindow; label: string }[] = [
   { value: 'all', label: 'All history' }
 ]
 
+/** "Latest period" still loads this much history, for trends and change-over-time scores. */
+const LATEST_LOOKBACK_DAYS = 90
+
+/** First period to load from the database for a window; null = all history. */
+export function sinceFor(
+  window: TimeWindow,
+  today = new Date().toISOString().slice(0, 10)
+): string | null {
+  if (window === 'all') return null
+  return addDays(today, -(window === 'latest' ? LATEST_LOOKBACK_DAYS : window))
+}
+
+/** How much history trend charts cover for a window, e.g. "last 90 days". */
+export function historyLabel(window: TimeWindow): string {
+  if (window === 'all') return 'all history'
+  if (window === 'latest') return `last ${LATEST_LOOKBACK_DAYS} days`
+  return TIME_WINDOWS.find((w) => w.value === window)!.label.toLowerCase()
+}
+
 export function dimensionValue(engineer: Engineer, dimension: Dimension): string {
   switch (dimension) {
     case 'engineer':

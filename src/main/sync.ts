@@ -11,7 +11,6 @@ import {
   deriveRoleType,
   detectPromotions,
   extractMetrics,
-  mergePoints,
   parseCompensation,
   parseJobInfo,
   teamPaths,
@@ -33,7 +32,7 @@ const HR_TABLE_TTL_MS = 12 * 60 * 60 * 1000
 let status: SyncStatus = {
   running: false,
   stage: '',
-  lastSyncAt: dataStore.getMetrics().lastSyncAt,
+  lastSyncAt: null,
   lastError: null,
   warnings: [],
   nextSyncAt: null
@@ -46,7 +45,20 @@ function setStatus(patch: Partial<SyncStatus>): void {
   listener(status)
 }
 
+let statusLoaded = false
+
 export function getStatus(): SyncStatus {
+  // Read lazily: the database can only be opened once the app is ready (keychain access).
+  if (!statusLoaded) {
+    statusLoaded = true
+    try {
+      const lastSyncAt = dataStore.getStore().getMeta().lastSyncAt
+      const warning = dataStore.takeStorageWarning()
+      status = { ...status, lastSyncAt, warnings: warning ? [warning] : status.warnings }
+    } catch (err) {
+      status = { ...status, lastError: (err as Error).message }
+    }
+  }
   return status
 }
 
@@ -107,20 +119,20 @@ async function syncOnce(
   const feeds = settings.dx.feeds.filter((f) => f.hasToken)
   if (feeds.length === 0) throw new Error('Add at least one DX datafeed in Settings')
 
-  const previousMetrics = dataStore.getMetrics()
-  const previousPeople = dataStore.getPeople()
+  const store = dataStore.getStore()
+  const storageWarning = dataStore.takeStorageWarning()
+  if (storageWarning) warnings.push(storageWarning)
+  const meta = store.getMeta()
   // Sample data never mixes with real data.
-  const fresh = previousMetrics.isSample
-  const basePoints = fresh ? [] : previousMetrics.points
-  const baseTeamPoints = fresh ? [] : previousMetrics.teamPoints
-  const baseDefs = fresh ? [] : previousMetrics.metrics
-  const previousByEmail = new Map((fresh ? [] : previousPeople.engineers).map((e) => [e.email, e]))
+  const fresh = meta.isSample
+  const baseDefs = fresh ? [] : store.getMetricDefs()
+  const previousByEmail = new Map((fresh ? [] : store.getEngineers()).map((e) => [e.email, e]))
   const today = new Date().toISOString().slice(0, 10)
   const baseUrl = settings.dx.baseUrl
 
   // 1. Teams
   stage('Loading DX teams')
-  let teams: TeamInfo[] = fresh ? [] : previousMetrics.teams
+  let teams: TeamInfo[] = fresh ? [] : store.getTeams()
   let teamByEmail = new Map<string, { teamId: string; teamName: string; teamPath: string[] }>()
   let dxNames = new Map<string, string>()
   try {
@@ -169,23 +181,21 @@ async function syncOnce(
   if (refreshedFeedIds.size === 0) {
     throw new Error(`No DX datafeeds could be pulled. ${warnings.join(' · ')}`)
   }
-  const feedOf = (metricKey: string): string => metricKey.slice(0, metricKey.indexOf(':'))
+  // History is kept for as long as possible: a metric only goes away (with its stored
+  // values) when its feed is removed in Settings, not when a query stops returning a column.
+  const newKeys = new Set(newDefs.map((d) => d.key))
   const metrics = [
-    ...baseDefs.filter((d) => configuredFeedIds.has(d.feedId) && !refreshedFeedIds.has(d.feedId)),
+    ...baseDefs.filter((d) => configuredFeedIds.has(d.feedId) && !newKeys.has(d.key)),
     ...newDefs
   ]
-  const liveKeys = new Set(metrics.map((m) => m.key))
-  const keep = <T extends { metric: string }>(p: T): boolean =>
-    configuredFeedIds.has(feedOf(p.metric))
-  const points = mergePoints(basePoints.filter(keep), newPoints, (p) => p.email).filter((p) =>
-    liveKeys.has(p.metric)
-  )
-  const teamPoints = mergePoints(baseTeamPoints.filter(keep), newTeamPoints, (p) => p.team).filter(
-    (p) => liveKeys.has(p.metric)
-  )
+  const liveKeys = metrics.map((m) => m.key)
 
-  // 3. Engineers = everyone on a DX team or with metrics
-  const emails = new Set<string>([...teamByEmail.keys(), ...points.map((p) => p.email)])
+  // 3. Engineers = everyone on a DX team or with stored or new metrics
+  const emails = new Set<string>([
+    ...teamByEmail.keys(),
+    ...newPoints.map((p) => p.email),
+    ...(fresh ? [] : store.emailsWithPoints(liveKeys))
+  ])
   const engineers = new Map<string, Engineer>()
   for (const email of emails) {
     const prev = previousByEmail.get(email)
@@ -211,7 +221,7 @@ async function syncOnce(
   }
 
   // 4. BambooHR enrichment
-  let hrTablesFetchedAt = fresh ? null : previousPeople.hrTablesFetchedAt
+  let hrTablesFetchedAt = fresh ? null : meta.hrTablesFetchedAt
   const bambooKey = getBambooApiKey()
   const { subdomain, levelField, roleTypeField, employmentTypeField, roleRules } = settings.bamboo
   if (bambooKey && subdomain) {
@@ -293,18 +303,14 @@ async function syncOnce(
   }
 
   stage('Saving')
-  dataStore.save(
-    {
-      teams,
-      metrics,
-      points,
-      teamPoints,
-      lastSyncAt: new Date().toISOString(),
-      isSample: false
-    },
-    {
-      engineers: [...engineers.values()].sort((a, b) => a.name.localeCompare(b.name)),
-      hrTablesFetchedAt
-    }
-  )
+  store.transaction(() => {
+    if (fresh) store.clear()
+    store.replaceTeams(teams)
+    store.replaceMetricDefs(metrics)
+    store.upsertPoints(newPoints)
+    store.upsertTeamPoints(newTeamPoints)
+    store.deletePointsExcept(liveKeys)
+    store.replaceEngineers([...engineers.values()])
+    store.setMeta({ lastSyncAt: new Date().toISOString(), isSample: false, hrTablesFetchedAt })
+  })
 }

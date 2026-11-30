@@ -1,4 +1,6 @@
-import { readJson, writeJson, readEncryptedJson, writeEncryptedJson } from './secureStore'
+import { existsSync, renameSync, unlinkSync } from 'fs'
+import { getOrCreateDbKey, readEncryptedJson, readJson, userDataFile } from './secureStore'
+import { openDatabase, Store, type Since } from './database'
 import type {
   Dataset,
   Engineer,
@@ -8,54 +10,107 @@ import type {
   TeamMetricPoint
 } from '../shared/types'
 
-// Metrics are stored as plain JSON; people data (salaries, job history) is encrypted at rest.
-const METRICS_FILE = 'metrics.json'
-const PEOPLE_FILE = 'people.json'
+// All synced data lives in one SQLCipher-encrypted SQLite file. The key is random and kept
+// in the OS keychain (see getOrCreateDbKey).
+const DB_FILE = 'dxproductivity.db'
 
-export interface MetricsFile {
-  teams: TeamInfo[]
-  metrics: MetricDef[]
-  points: MetricPoint[]
-  teamPoints: TeamMetricPoint[]
-  lastSyncAt: string | null
-  isSample: boolean
+let store: Store | null = null
+let warning: string | null = null
+
+export function getStore(): Store {
+  if (store) return store
+  const path = userDataFile(DB_FILE)
+  const key = getOrCreateDbKey()
+  try {
+    store = new Store(openDatabase(path, key))
+  } catch (err) {
+    if ((err as { code?: string }).code !== 'SQLITE_NOTADB') throw err
+    // The file can't be decrypted with our key (key lost or file damaged). Keep it aside
+    // rather than deleting it, and start a fresh database.
+    const aside = userDataFile(`dxproductivity.unreadable-${Date.now()}.db`)
+    renameSync(path, aside)
+    for (const suffix of ['-wal', '-shm']) {
+      if (existsSync(path + suffix)) unlinkSync(path + suffix)
+    }
+    warning = `The local database couldn't be decrypted and was moved to ${aside}. A fresh one was created; the next sync refills it from DX (older history is not recoverable).`
+    store = new Store(openDatabase(path, key))
+  }
+  migrateLegacyFiles(store)
+  return store
 }
 
-export interface PeopleFile {
-  engineers: Engineer[]
-  /** When compensation/job tables were last pulled from BambooHR. */
-  hrTablesFetchedAt: string | null
+/** Set when the database had to be recreated; shown once in the sync warnings. */
+export function takeStorageWarning(): string | null {
+  const w = warning
+  warning = null
+  return w
 }
 
-const EMPTY_METRICS: MetricsFile = {
-  teams: [],
-  metrics: [],
-  points: [],
-  teamPoints: [],
-  lastSyncAt: null,
-  isSample: false
-}
-const EMPTY_PEOPLE: PeopleFile = { engineers: [], hrTablesFetchedAt: null }
-
-export function getMetrics(): MetricsFile {
-  const stored = { ...EMPTY_METRICS, ...readJson<Partial<MetricsFile>>(METRICS_FILE, {}) }
-  // Metric definitions saved before team-level feeds existed are per-engineer.
-  return { ...stored, metrics: stored.metrics.map((m) => ({ ...m, grain: m.grain ?? 'engineer' })) }
+interface LegacyMetricsFile {
+  teams?: TeamInfo[]
+  metrics?: MetricDef[]
+  points?: MetricPoint[]
+  teamPoints?: TeamMetricPoint[]
+  lastSyncAt?: string | null
+  isSample?: boolean
 }
 
-export function getPeople(): PeopleFile {
-  return { ...EMPTY_PEOPLE, ...readEncryptedJson<Partial<PeopleFile>>(PEOPLE_FILE, {}) }
+/** Imports the JSON files earlier versions wrote, then deletes them (one was unencrypted). */
+function migrateLegacyFiles(target: Store): void {
+  const metricsPath = userDataFile('metrics.json')
+  const peoplePath = userDataFile('people.json')
+  if (!existsSync(metricsPath) && !existsSync(peoplePath)) return
+  const metrics = readJson<LegacyMetricsFile>('metrics.json', {})
+  const people = readEncryptedJson<{ engineers?: Engineer[]; hrTablesFetchedAt?: string | null }>(
+    'people.json',
+    {}
+  )
+  target.transaction(() => {
+    target.replaceTeams(metrics.teams ?? [])
+    target.replaceMetricDefs(
+      (metrics.metrics ?? []).map((m) => ({ ...m, grain: m.grain ?? 'engineer' }))
+    )
+    target.upsertPoints(metrics.points ?? [])
+    target.upsertTeamPoints(metrics.teamPoints ?? [])
+    target.replaceEngineers(people.engineers ?? [])
+    target.setMeta({
+      lastSyncAt: metrics.lastSyncAt ?? null,
+      isSample: !!metrics.isSample,
+      hrTablesFetchedAt: people.hrTablesFetchedAt ?? null
+    })
+  })
+  for (const path of [metricsPath, peoplePath]) if (existsSync(path)) unlinkSync(path)
 }
 
-export function save(metrics: MetricsFile, people: PeopleFile): void {
-  writeJson(METRICS_FILE, metrics)
-  writeEncryptedJson(PEOPLE_FILE, people)
+export function getDataset(since: Since): Dataset {
+  const s = getStore()
+  const meta = s.getMeta()
+  return {
+    engineers: s.getEngineers(),
+    teams: s.getTeams(),
+    metrics: s.getMetricDefs(),
+    points: s.getPoints(since),
+    teamPoints: s.getTeamPoints(since),
+    lastSyncAt: meta.lastSyncAt,
+    isSample: meta.isSample
+  }
 }
 
-export function getDataset(): Dataset {
-  return { ...getMetrics(), engineers: getPeople().engineers }
+/** Replaces everything with the given dataset (used for sample data). */
+export function replaceAll(dataset: Dataset, hrTablesFetchedAt: string | null): void {
+  const s = getStore()
+  s.transaction(() => {
+    s.clear()
+    s.replaceTeams(dataset.teams)
+    s.replaceMetricDefs(dataset.metrics)
+    s.upsertPoints(dataset.points)
+    s.upsertTeamPoints(dataset.teamPoints)
+    s.replaceEngineers(dataset.engineers)
+    s.setMeta({ lastSyncAt: dataset.lastSyncAt, isSample: dataset.isSample, hrTablesFetchedAt })
+  })
 }
 
 export function clear(): void {
-  save(EMPTY_METRICS, EMPTY_PEOPLE)
+  const s = getStore()
+  s.transaction(() => s.clear())
 }

@@ -36,7 +36,8 @@ const api = {
       ipcRenderer.invoke('test:bamboo', subdomain, apiKey)
   },
   data: {
-    get: (): Promise<Dataset> => ipcRenderer.invoke('data:get'),
+    /** since: YYYY-MM-DD (each metric's latest period is always included), or null for all history. */
+    get: (since: string | null): Promise<Dataset> => ipcRenderer.invoke('data:get', since),
     loadSample: (): Promise<void> => ipcRenderer.invoke('data:loadSample'),
     clear: (): Promise<void> => ipcRenderer.invoke('data:clear'),
     onUpdated: (fn: () => void): (() => void) => subscribe('data:updated', fn)

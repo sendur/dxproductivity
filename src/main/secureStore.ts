@@ -1,4 +1,5 @@
 import { app, safeStorage } from 'electron'
+import { randomBytes } from 'crypto'
 import { join } from 'path'
 import { readFileSync, writeFileSync, existsSync, mkdirSync, renameSync } from 'fs'
 import type { SecretStatus, SecretsUpdate } from '../shared/types'
@@ -109,4 +110,28 @@ export function getFeedToken(feedId: string): string | null {
 export function getSecretStatus(): SecretStatus {
   const secrets = getSecrets()
   return { dxApiToken: !!secrets.dxApiToken, bambooApiKey: !!secrets.bambooApiKey }
+}
+
+const DB_KEY_FILE = 'db-key.json'
+
+/**
+ * The local database's 256-bit encryption key (hex), kept Keychain-encrypted in its own
+ * file. Created on first use. If the file exists but can't be decrypted (e.g. Keychain
+ * access was denied) this throws rather than replacing the key, which would make the
+ * existing database unreadable.
+ */
+export function getOrCreateDbKey(): string {
+  const stored = readJson<{ data?: string }>(DB_KEY_FILE, {})
+  if (stored.data) {
+    try {
+      return decrypt(stored.data)
+    } catch {
+      throw new Error(
+        'Could not unlock the local database key from the system keychain. Allow access and restart the app.'
+      )
+    }
+  }
+  const key = randomBytes(32).toString('hex')
+  writeJson(DB_KEY_FILE, { data: encrypt(key) })
+  return key
 }

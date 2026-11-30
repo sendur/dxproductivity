@@ -188,18 +188,6 @@ export function extractMetrics(
   return { metrics, points, teamPoints, warnings }
 }
 
-/** Replaces points with the same identity + period and keeps everything else (history). */
-export function mergePoints<T extends { metric: string; period: string }>(
-  existing: T[],
-  incoming: T[],
-  idOf: (p: T) => string
-): T[] {
-  const byKey = new Map<string, T>()
-  for (const p of existing) byKey.set(`${p.metric}|${idOf(p)}|${p.period}`, p)
-  for (const p of incoming) byKey.set(`${p.metric}|${idOf(p)}|${p.period}`, p)
-  return [...byKey.values()]
-}
-
 // ---- Teams ----
 
 export interface DxTeam {

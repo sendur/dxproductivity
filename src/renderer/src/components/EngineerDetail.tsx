@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { Sparkline } from './Charts'
-import { aggregate, engineerValues, type TimeWindow } from '../utils/analytics'
+import { aggregate, engineerValues, historyLabel, type TimeWindow } from '../utils/analytics'
 import { formatDate, formatMoney, formatNumber } from '../utils/format'
 import type { Dataset, Engineer } from '../../../shared/types'
 
@@ -79,7 +79,8 @@ export function EngineerDetail({
           <span className="muted">
             Each tile shows the engineer&apos;s average over the selected time window, the median
             for their level ({engineer.level}, {peers.length}{' '}
-            {peers.length === 1 ? 'engineer' : 'engineers'}), and their full history.
+            {peers.length === 1 ? 'engineer' : 'engineers'}), and their trend over the{' '}
+            {historyLabel(timeWindow)}.
           </span>
           <div className="metric-tiles">
             {metrics.map((m) => {

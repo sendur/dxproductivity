@@ -93,11 +93,10 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
     }
   )
 
-  ipcMain.handle('data:get', () => dataStore.getDataset())
+  ipcMain.handle('data:get', (_event, since: string | null) => dataStore.getDataset(since))
 
   ipcMain.handle('data:loadSample', () => {
-    const { engineers, ...metrics } = buildSampleDataset()
-    dataStore.save(metrics, { engineers, hrTablesFetchedAt: null })
+    dataStore.replaceAll(buildSampleDataset(), null)
     send('data:updated')
   })
 

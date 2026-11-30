@@ -1,7 +1,13 @@
 import { useMemo, useState } from 'react'
 import { Sparkline, TrendChart } from './Charts'
 import { aiAdoption, loadAiConfig } from '../utils/aiSegments'
-import { engineerValues, toCsv, type Filters, type TimeWindow } from '../utils/analytics'
+import {
+  engineerValues,
+  historyLabel,
+  toCsv,
+  type Filters,
+  type TimeWindow
+} from '../utils/analytics'
 import {
   DORA_INFO,
   DORA_KEYS,
@@ -293,8 +299,8 @@ export function DoraView({ dataset, filters, timeWindow }: Props): React.JSX.Ele
               <div className="card-header">
                 <h2>{DORA_INFO[key].label}</h2>
                 <span className="muted">
-                  {key === 'deploymentFrequency' ? 'All teams combined' : 'Typical team'} · all
-                  history
+                  {key === 'deploymentFrequency' ? 'All teams combined' : 'Typical team'} ·{' '}
+                  {historyLabel(timeWindow)}
                 </span>
               </div>
               <TrendChart

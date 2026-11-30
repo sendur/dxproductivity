@@ -9,8 +9,9 @@ getting real value from AI, and track DORA metrics per team.
 ## Features
 
 - **Continuous sync.** Pulls on launch, then on a schedule you set (default
-  hourly) while the app is open. Each sync adds to the stored history, so
-  trends build up over time.
+  hourly) while the app is open. Each sync adds to the stored history in an
+  encrypted local database, so trends build up over time. See
+  [Where data is stored](#where-data-is-stored).
 - **Explore.** Pick a metric, group by any dimension, and choose average,
   median, p75, total, min or max. You get a ranked bar chart, a trend line
   across the filtered engineers, and a breakdown table with headcount,
@@ -52,6 +53,28 @@ getting real value from AI, and track DORA metrics per team.
 | Promotions                 | Every job-title change between consecutive rows of the BambooHR **Job Information** table                                                 |
 
 DX and BambooHR records are joined on **work email** (case-insensitive).
+
+## Where data is stored
+
+Everything synced from DX and BambooHR goes into one local SQLite database,
+`dxproductivity.db`, in the app's data folder
+(`~/Library/Application Support/dxproductivity/` on a Mac). The **whole file is
+encrypted** with SQLCipher (AES-256). Its key is random, generated on first
+launch, and kept in the OS keychain the same way the API keys are.
+
+- **History is kept indefinitely.** Each sync adds new periods and replaces
+  values for periods DX sends again. Nothing is pruned. A metric's history is
+  only deleted when you remove its feed in Settings, not when a query
+  temporarily stops returning a column.
+- **Only the selected time window is loaded** into the app. Choose
+  **All history** in the time-window menu to load everything. Trend charts
+  cover the selected window.
+- Versions before the database stored data in `metrics.json` and
+  `people.json`. They are imported on first launch and then deleted.
+- If the database ever can't be decrypted (for example, the keychain entry was
+  removed), it's moved aside as `dxproductivity.unreadable-<time>.db`, and a
+  fresh one is created and refilled by the next sync. History that DX no
+  longer returns can't be recovered in that case.
 
 ## How AI segments work
 
@@ -203,8 +226,9 @@ src/
     dxApi.ts           DX Web API client (teams, datafeeds)
     bambooApi.ts       BambooHR client (employee report, compensation/jobInfo tables)
     transform.ts       Pure parsing: datafeed rows → metrics, levels, role types, promotions
-    secureStore.ts     Encrypted local storage for keys
-    dataStore.ts       Local metric history + encrypted people data
+    secureStore.ts     Keychain-encrypted storage for API keys and the database key
+    database.ts        Encrypted SQLite schema and queries (SQLCipher)
+    dataStore.ts       Opens the database, migrates old JSON files, loads data by window
     settingsStore.ts   Non-secret settings
     sampleData.ts      Fake org for "Explore with sample data"
     ipcHandlers.ts     IPC surface exposed to the renderer
@@ -221,10 +245,12 @@ test/                Vitest unit tests
 - The DX token, feed tokens and BambooHR key are encrypted with Electron's
   `safeStorage` (macOS Keychain / Windows DPAPI / libsecret). They're stored
   in the app's user-data folder and never sent to the UI process.
-- Synced people data (salaries, job and compensation history) is encrypted
-  the same way. The metric history is stored as plain JSON.
-- If the OS provides no encryption (some headless Linux setups), values are
-  stored base64-encoded instead. Treat that environment as less secure.
+- All synced data (metrics, teams, engineers, salaries, job and
+  compensation history) is in an encrypted database. See
+  [Where data is stored](#where-data-is-stored).
+- If the OS provides no keychain encryption (some headless Linux setups), the
+  keys, including the database key, are stored base64-encoded instead. Treat
+  that environment as less secure.
 - The app talks only to `api.getdx.com` (or the base URL you set) and
   `api.bamboohr.com`.
 - **Settings → Remove all keys & data** wipes everything from the computer.

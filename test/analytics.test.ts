@@ -5,7 +5,9 @@ import {
   compareLevels,
   engineerValues,
   groupBy,
+  historyLabel,
   pointsInWindow,
+  sinceFor,
   toCsv,
   trend
 } from '../src/renderer/src/utils/analytics'
@@ -146,5 +148,16 @@ describe('toCsv', () => {
         ]
       )
     ).toBe('a,b\n"x,y",\n"say ""hi""",3')
+  })
+})
+
+describe('sinceFor / historyLabel', () => {
+  it('maps time windows to the first period to load', () => {
+    expect(sinceFor('all', '2026-11-30')).toBeNull()
+    expect(sinceFor(30, '2026-11-30')).toBe('2026-10-31')
+    expect(sinceFor('latest', '2026-11-30')).toBe('2026-09-01')
+    expect(historyLabel('all')).toBe('all history')
+    expect(historyLabel(180)).toBe('last 6 months')
+    expect(historyLabel('latest')).toBe('last 90 days')
   })
 })

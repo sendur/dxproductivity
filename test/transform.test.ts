@@ -7,14 +7,12 @@ import {
   deriveRoleType,
   detectPromotions,
   extractMetrics,
-  mergePoints,
   parseCompensation,
   parseDatafeed,
   parseJobInfo,
   teamResolver
 } from '../src/main/transform'
 import { DEFAULT_ROLE_RULES } from '../src/shared/defaults'
-import type { MetricPoint } from '../src/shared/types'
 
 const feed = {
   id: 'f1',
@@ -153,20 +151,6 @@ describe('extractMetrics (per team)', () => {
     expect(warnings.some((w) => w.includes("don't match a DX team") && w.includes('Ghost'))).toBe(
       true
     )
-  })
-})
-
-describe('mergePoints', () => {
-  it('replaces same metric/id/period and keeps history', () => {
-    const merged = mergePoints<MetricPoint>(
-      [
-        { metric: 'm', email: 'a', period: '2026-01-01', value: 1 },
-        { metric: 'm', email: 'a', period: '2026-01-08', value: 2 }
-      ],
-      [{ metric: 'm', email: 'a', period: '2026-01-08', value: 5 }],
-      (p) => p.email
-    )
-    expect(merged.map((p) => p.value).sort()).toEqual([1, 5])
   })
 })
 

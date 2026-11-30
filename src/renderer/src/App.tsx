@@ -7,7 +7,7 @@ import { EngineerDetail } from './components/EngineerDetail'
 import { SettingsView } from './components/SettingsView'
 import { AiImpactView } from './components/AiImpactView'
 import { DoraView } from './components/DoraView'
-import { applyFilters, type Filters, type TimeWindow } from './utils/analytics'
+import { applyFilters, sinceFor, type Filters, type TimeWindow } from './utils/analytics'
 import { formatRelative } from './utils/format'
 import type { Dataset, SyncStatus } from '../../shared/types'
 
@@ -72,10 +72,20 @@ function App(): React.JSX.Element {
   const [selected, setSelected] = useState<string | null>(null)
   const [hideComp, setHideComp] = useState(false)
   const [warningsOpen, setWarningsOpen] = useState(false)
+  const [loadError, setLoadError] = useState<string | null>(null)
 
+  // Only the selected time window is loaded from the database, so years of stored history
+  // don't slow the app down. "All history" loads everything.
+  const since = sinceFor(timeWindow)
   const reload = useCallback(() => {
-    window.api.data.get().then(setDataset)
-  }, [])
+    window.api.data
+      .get(since)
+      .then((d) => {
+        setDataset(d)
+        setLoadError(null)
+      })
+      .catch((err: Error) => setLoadError(err.message))
+  }, [since])
 
   useEffect(() => {
     reload()
@@ -144,6 +154,14 @@ function App(): React.JSX.Element {
           <SyncIndicator status={status} onSync={syncNow} />
         </header>
         <main className="content">
+          {loadError && (
+            <div className="banner error">
+              <span className="grow">Couldn&apos;t open the local database: {loadError}</span>
+              <button className="btn small" onClick={reload}>
+                Retry
+              </button>
+            </div>
+          )}
           {status?.lastError && (
             <div className="banner error">
               <span className="grow">{status.lastError}</span>

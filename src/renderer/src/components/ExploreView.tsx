@@ -7,6 +7,7 @@ import {
   promotedWithin,
   engineerValues,
   groupBy,
+  historyLabel,
   sortGroups,
   toCsv,
   trend,
@@ -202,8 +203,8 @@ export function ExploreView({
           <div className="card-header">
             <h2>Trend</h2>
             <span className="muted">
-              {AGGREGATIONS[aggregation]} across the {engineers.length} filtered engineers, all
-              history
+              {AGGREGATIONS[aggregation]} across the {engineers.length} filtered engineers,{' '}
+              {historyLabel(timeWindow)}
             </span>
           </div>
           <TrendChart data={trendData} />

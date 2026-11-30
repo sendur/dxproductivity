@@ -126,7 +126,8 @@ export function SettingsView({ dataset, onSaved }: Props): React.JSX.Element {
       <div className="banner">
         <span className="grow">
           API keys and feed tokens are encrypted with your OS keychain and stored only on this
-          computer. Synced salary and job history are encrypted at rest too.
+          computer. All synced data (metrics, salaries, job history) is kept in a local database
+          that&apos;s encrypted too, and history is kept until you remove a feed.
         </span>
         {savedAt && <span className="saved-flash">Saved ✓</span>}
         <button className="btn primary" onClick={save} disabled={saving}>
@@ -509,7 +510,7 @@ export function SettingsView({ dataset, onSaved }: Props): React.JSX.Element {
             Load sample data
           </button>
           <button className="btn" onClick={() => window.api.data.clear()}>
-            Clear synced data
+            Delete synced data
           </button>
           <span className="spacer" style={{ flex: 1 }} />
           <button className="btn danger" onClick={clearAll}>
