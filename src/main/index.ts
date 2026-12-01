@@ -4,6 +4,7 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { registerIpcHandlers } from './ipcHandlers'
 import * as sync from './sync'
+import * as updater from './updater'
 
 let mainWindow: BrowserWindow | null = null
 
@@ -56,6 +57,8 @@ app.whenReady().then(() => {
 
   // Continuous pull: sync shortly after launch, then on the configured interval.
   sync.schedule(sync.isConfigured())
+  // Installed Mac builds check GitHub Releases for a newer version.
+  updater.start()
 
   app.on('activate', function () {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()

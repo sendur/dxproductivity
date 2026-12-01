@@ -4,6 +4,7 @@ import * as secureStore from './secureStore'
 import * as settingsStore from './settingsStore'
 import * as dataStore from './dataStore'
 import * as sync from './sync'
+import * as updater from './updater'
 import * as dxApi from './dxApi'
 import * as bambooApi from './bambooApi'
 import { buildSampleDataset } from './sampleData'
@@ -19,6 +20,11 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
     if (wasRunning && !status.running) send('data:updated')
     wasRunning = status.running
   })
+
+  updater.onStatus((status) => send('update:status', status))
+  ipcMain.handle('update:status', () => updater.getStatus())
+  ipcMain.handle('update:check', () => updater.check())
+  ipcMain.handle('update:install', () => updater.install())
 
   ipcMain.handle('settings:get', () => settingsStore.getSettings())
 

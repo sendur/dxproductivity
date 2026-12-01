@@ -191,7 +191,31 @@ subdomain is the `acme` in `https://acme.bamboohr.com`. You can also paste
 the whole URL. Click **Test & load fields** to check the key and get
 suggestions for the level and role-type fields.
 
-## 2. Install and run
+## 2. Install the app (Mac)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/sendur/dxproductivity/main/scripts/install-mac.sh | bash
+```
+
+This downloads the latest release for your Mac (Apple Silicon or Intel), installs
+**DX Productivity** into Applications and opens it.
+
+**Updates:** every push to `main` builds a new version on GitHub Actions and
+publishes it as a [GitHub Release](https://github.com/sendur/dxproductivity/releases).
+The app checks for one on launch and every 4 hours, and shows a banner. Click
+**Install & restart** to update. You can also use **Check for updates** in the
+sidebar.
+
+The app isn't signed with an Apple Developer ID, so it isn't notarized and macOS
+blocks a copy downloaded through a browser. The install script avoids that.
+If you install from the `.dmg` on the Releases page instead, open it once with
+right-click → **Open** (on macOS 15 and later: System Settings → Privacy & Security →
+**Open Anyway**). Updates install without any prompt.
+
+Your settings, keys and data live outside the app (see
+[Where data is stored](#where-data-is-stored)), so updates and reinstalls keep them.
+
+## Run from source
 
 ```bash
 npm install
@@ -203,7 +227,7 @@ first sync starts a few seconds later. **Sync now** in the top bar forces a
 full refresh, including BambooHR compensation and job tables. Scheduled
 syncs re-pull those tables at most every 12 hours.
 
-## 3. Build a distributable
+## Build a distributable locally
 
 ```bash
 npm run build:mac   # or build:win / build:linux

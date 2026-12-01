@@ -6,7 +6,8 @@ import type {
   Dataset,
   SecretStatus,
   SecretsUpdate,
-  SyncStatus
+  SyncStatus,
+  UpdateStatus
 } from '../shared/types'
 
 function subscribe<T>(channel: string, fn: (payload: T) => void): () => void {
@@ -46,6 +47,12 @@ const api = {
     status: (): Promise<SyncStatus> => ipcRenderer.invoke('sync:status'),
     now: (): Promise<SyncStatus> => ipcRenderer.invoke('sync:now'),
     onStatus: (fn: (status: SyncStatus) => void): (() => void) => subscribe('sync:status', fn)
+  },
+  update: {
+    status: (): Promise<UpdateStatus> => ipcRenderer.invoke('update:status'),
+    check: (): Promise<UpdateStatus> => ipcRenderer.invoke('update:check'),
+    install: (): Promise<void> => ipcRenderer.invoke('update:install'),
+    onStatus: (fn: (status: UpdateStatus) => void): (() => void) => subscribe('update:status', fn)
   },
   exportCsv: (filename: string, csv: string): Promise<boolean> =>
     ipcRenderer.invoke('export:csv', filename, csv)

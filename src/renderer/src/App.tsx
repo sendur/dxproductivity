@@ -7,6 +7,8 @@ import { EngineerDetail } from './components/EngineerDetail'
 import { SettingsView } from './components/SettingsView'
 import { AiImpactView } from './components/AiImpactView'
 import { DoraView } from './components/DoraView'
+import { UpdateBanner, VersionInfo } from './components/UpdateBanner'
+import { useUpdateStatus } from './hooks/useUpdateStatus'
 import { applyFilters, sinceFor, type Filters, type TimeWindow } from './utils/analytics'
 import { formatRelative } from './utils/format'
 import type { Dataset, SyncStatus } from '../../shared/types'
@@ -72,6 +74,7 @@ function App(): React.JSX.Element {
   const [selected, setSelected] = useState<string | null>(null)
   const [hideComp, setHideComp] = useState(false)
   const [warningsOpen, setWarningsOpen] = useState(false)
+  const updateStatus = useUpdateStatus()
   const [loadError, setLoadError] = useState<string | null>(null)
 
   // Only the selected time window is loaded from the database, so years of stored history
@@ -145,6 +148,7 @@ function App(): React.JSX.Element {
               {dataset.engineers.length} engineers · {dataset.metrics.length} metrics
             </span>
           )}
+          <VersionInfo status={updateStatus} />
         </div>
       </nav>
 
@@ -154,6 +158,7 @@ function App(): React.JSX.Element {
           <SyncIndicator status={status} onSync={syncNow} />
         </header>
         <main className="content">
+          <UpdateBanner status={updateStatus} />
           {loadError && (
             <div className="banner error">
               <span className="grow">Couldn&apos;t open the local database: {loadError}</span>

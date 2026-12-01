@@ -1,0 +1,66 @@
+# Builds the macOS app on every push to main and publishes it as a GitHub Release.
+# Installed copies of the app find the new release and offer "Install & restart".
+name: Release macOS app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Releases go out one at a time, in order.
+concurrency:
+  group: release-mac
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm test
+
+      - name: Set version
+        # Each release gets a higher version, so installed apps know to update.
+        run: npm version --no-git-tag-version "1.0.${{ github.run_number }}"
+
+      - run: npm run build
+
+      - name: Package
+        env:
+          # No Developer ID certificate: ad-hoc sign only (see electron-builder.yml).
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx electron-builder --mac --publish never
+
+      - name: Check the packaged app
+        run: |
+          APP="dist/mac-arm64/DX Productivity.app"
+          codesign --verify --deep --verbose=1 "$APP"
+          # The encrypted SQLite module must load from inside the packaged app.
+          ELECTRON_RUN_AS_NODE=1 "$APP/Contents/MacOS/DX Productivity" -e "
+            const D = require('$PWD/$APP/Contents/Resources/app.asar/node_modules/better-sqlite3-multiple-ciphers')
+            const db = new D(':memory:')
+            db.pragma(\"cipher='sqlcipher'\")
+            console.log('SQLite', db.prepare('select sqlite_version() v').get().v)"
+          ls -la dist/*.zip dist/*.dmg
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          SUBJECT=$(git log -1 --pretty=%s)
+          gh release create "v$VERSION" dist/*-mac.zip dist/*.dmg \
+            --target "$GITHUB_SHA" \
+            --title "DX Productivity $VERSION" \
+            --notes "Built from ${GITHUB_SHA::7}: $SUBJECT"

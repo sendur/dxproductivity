@@ -181,3 +181,14 @@ export interface ConnectionTestResult {
   /** BambooHR only: available field names, to help pick the level/role fields. */
   fields?: string[]
 }
+
+export interface UpdateStatus {
+  currentVersion: string
+  /** False when running from source (`npm run dev`) or off macOS: no self-updates there. */
+  supported: boolean
+  state: 'idle' | 'checking' | 'downloading' | 'installing'
+  available: { version: string; notes: string; pageUrl: string } | null
+  error: string | null
+  /** Download progress 0..1 */
+  progress: number
+}

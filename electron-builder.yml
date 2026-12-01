@@ -1,5 +1,5 @@
 appId: com.sendur.dxproductivity
-productName: DXProductivity
+productName: DX Productivity
 directories:
   buildResources: build
 files:
@@ -9,6 +9,7 @@ files:
   - '!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md}'
   - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
   - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
+  - '!{test,scripts,.github,.claude}/**'
 asarUnpack:
   - resources/**
 win:
@@ -20,9 +21,20 @@ nsis:
   createDesktopShortcut: always
 mac:
   entitlementsInherit: build/entitlements.mac.plist
+  # No Apple Developer ID: ad-hoc sign (required to run on Apple Silicon) and skip notarizing.
+  # Hardened runtime is off because it would block the ad-hoc-signed SQLite native module.
+  identity: '-'
+  hardenedRuntime: false
   notarize: false
+  # The in-app updater downloads the zip for the Mac's architecture by this name.
+  artifactName: ${name}-${version}-${arch}-mac.${ext}
+  target:
+    - target: zip
+      arch: [arm64, x64]
+    - target: dmg
+      arch: [arm64, x64]
 dmg:
-  artifactName: ${name}-${version}.${ext}
+  artifactName: ${name}-${version}-${arch}.${ext}
 linux:
   target:
     - AppImage
