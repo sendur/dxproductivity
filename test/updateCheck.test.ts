@@ -30,17 +30,20 @@ describe('pickUpdate', () => {
     assets: [
       {
         name: 'dxproductivity-1.0.14-arm64.dmg',
-        browser_download_url: 'https://x/arm.dmg',
+        browser_download_url:
+          'https://github.com/sendur/dxproductivity/releases/download/v1.0.14/arm.dmg',
         size: 1
       },
       {
         name: 'dxproductivity-1.0.14-arm64-mac.zip',
-        browser_download_url: 'https://x/arm.zip',
+        browser_download_url:
+          'https://github.com/sendur/dxproductivity/releases/download/v1.0.14/arm.zip',
         size: 120
       },
       {
         name: 'dxproductivity-1.0.14-x64-mac.zip',
-        browser_download_url: 'https://x/x64.zip',
+        browser_download_url:
+          'https://github.com/sendur/dxproductivity/releases/download/v1.0.14/x64.zip',
         size: 130
       }
     ]
@@ -52,10 +55,12 @@ describe('pickUpdate', () => {
       notes: 'Built from abc1234',
       pageUrl: 'https://github.com/sendur/dxproductivity/releases/tag/v1.0.14',
       assetName: 'dxproductivity-1.0.14-arm64-mac.zip',
-      assetUrl: 'https://x/arm.zip',
+      assetUrl: 'https://github.com/sendur/dxproductivity/releases/download/v1.0.14/arm.zip',
       assetSize: 120
     })
-    expect(pickUpdate(release, '1.0.9', 'x64')?.assetUrl).toBe('https://x/x64.zip')
+    expect(pickUpdate(release, '1.0.9', 'x64')?.assetUrl).toBe(
+      'https://github.com/sendur/dxproductivity/releases/download/v1.0.14/x64.zip'
+    )
   })
 
   it('ignores same/older versions, drafts, prereleases and missing architectures', () => {

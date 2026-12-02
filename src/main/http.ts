@@ -18,6 +18,8 @@ export async function requestJson<T>(
   try {
     response = await net.fetch(url, {
       method: init.method ?? 'GET',
+      // These requests carry API keys; never let a redirect take them to another host.
+      redirect: 'error',
       headers: {
         Accept: 'application/json',
         ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),

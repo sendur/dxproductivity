@@ -7,6 +7,7 @@ import * as sync from './sync'
 import * as updater from './updater'
 import * as dxApi from './dxApi'
 import * as bambooApi from './bambooApi'
+import { normalizeSubdomain } from './urls'
 import { buildSampleDataset } from './sampleData'
 import type { AppSettings, ConnectionTestResult, SecretsUpdate } from '../shared/types'
 
@@ -29,8 +30,9 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
   ipcMain.handle('settings:get', () => settingsStore.getSettings())
 
   ipcMain.handle('settings:save', (_event, settings: AppSettings, secrets: SecretsUpdate) => {
-    secureStore.updateSecrets(secrets)
+    // Settings are validated first (DX URL, BambooHR subdomain); nothing is stored if they fail.
     const saved = settingsStore.saveSettings(settings)
+    secureStore.updateSecrets(secrets)
     sync.schedule(sync.isConfigured())
     return saved
   })
@@ -50,7 +52,7 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
       const useToken = token || secureStore.getDxApiToken()
       if (!useToken) return { ok: false, message: 'Enter a DX API token first' }
       try {
-        const teams = await dxApi.listTeams(baseUrl.replace(/\/+$/, ''), useToken)
+        const teams = await dxApi.listTeams(baseUrl, useToken)
         return { ok: true, message: `Connected — ${teams.length} teams found` }
       } catch (err) {
         return { ok: false, message: (err as Error).message }
@@ -69,12 +71,7 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
       if (!dxToken) return { ok: false, message: 'Save a DX API token first' }
       if (!feedToken) return { ok: false, message: 'Enter the feed token first' }
       try {
-        const rows = await dxApi.fetchDatafeed(
-          args.baseUrl.replace(/\/+$/, ''),
-          dxToken,
-          feedToken,
-          args.variables
-        )
+        const rows = await dxApi.fetchDatafeed(args.baseUrl, dxToken, feedToken, args.variables)
         const columns = rows[0] ? Object.keys(rows[0]).join(', ') : 'none'
         return { ok: true, message: `${rows.length} rows · columns: ${columns}` }
       } catch (err) {
@@ -87,10 +84,10 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
     'test:bamboo',
     async (_event, subdomain: string, apiKey: string): Promise<ConnectionTestResult> => {
       const key = apiKey || secureStore.getBambooApiKey()
-      const sub = settingsStore.normalizeSubdomain(subdomain)
-      if (!sub) return { ok: false, message: 'Enter your BambooHR company subdomain first' }
-      if (!key) return { ok: false, message: 'Enter a BambooHR API key first' }
       try {
+        const sub = normalizeSubdomain(subdomain)
+        if (!sub) return { ok: false, message: 'Enter your BambooHR company subdomain first' }
+        if (!key) return { ok: false, message: 'Enter a BambooHR API key first' }
         const fields = await bambooApi.listFields(sub, key)
         return { ok: true, message: `Connected — ${fields.length} fields available`, fields }
       } catch (err) {

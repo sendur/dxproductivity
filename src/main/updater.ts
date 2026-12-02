@@ -4,6 +4,7 @@ import { accessSync, constants, mkdtempSync, readdirSync, writeFileSync } from '
 import { tmpdir } from 'os'
 import { dirname, join, resolve } from 'path'
 import { pickUpdate, swapScript, type ReleaseInfo } from './updateCheck'
+import { isAllowedDownloadHost, isReleaseAssetUrl } from './urls'
 import type { UpdateStatus } from '../shared/types'
 
 // Self-updater for the unsigned Mac build. Apple's built-in updater (Squirrel.Mac) only
@@ -93,8 +94,14 @@ export async function install(): Promise<void> {
     setStatus({ state: 'downloading', progress: 0, error: null })
     const work = mkdtempSync(join(tmpdir(), 'dxproductivity-update-'))
     const zipPath = join(work, release.assetName)
+    if (!isReleaseAssetUrl(release.assetUrl))
+      throw new Error('Refusing an update from outside GitHub')
     const response = await net.fetch(release.assetUrl)
     if (!response.ok || !response.body) throw new Error(`Download failed (HTTP ${response.status})`)
+    // GitHub redirects downloads to its file hosts; anywhere else means something is wrong.
+    if (!isAllowedDownloadHost(response.url)) {
+      throw new Error(`Refusing an update served from ${new URL(response.url).hostname}`)
+    }
     const chunks: Uint8Array[] = []
     let received = 0
     const reader = response.body.getReader()

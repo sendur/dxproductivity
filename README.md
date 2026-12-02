@@ -278,3 +278,15 @@ test/                Vitest unit tests
 - The app talks only to `api.getdx.com` (or the base URL you set) and
   `api.bamboohr.com`.
 - **Settings → Remove all keys & data** wipes everything from the computer.
+- The DX token is only ever sent to `https` hosts on `getdx.com`/`getdx.net`, and API
+  requests that carry a key never follow redirects.
+- The app window is sandboxed with no Node.js access. It can't navigate away from the
+  app, and links open in your browser only if they're `https`.
+- Electron fuses are set so other programs can't run code inside the app
+  (`ELECTRON_RUN_AS_NODE`, `NODE_OPTIONS` and `--inspect` are disabled, and the app
+  verifies its own code archive). CI fails the release if any fuse isn't set.
+- Updates are only downloaded from this repository's GitHub Releases. Because the app
+  isn't signed with an Apple Developer ID, anyone who can push to `main` can ship an
+  update. Protect `main` in GitHub (Settings → Branches → require pull request
+  reviews) so no one can push to it directly.
+- CSV exports neutralize text that would otherwise run as a spreadsheet formula.

@@ -138,6 +138,20 @@ describe('compareLevels', () => {
 })
 
 describe('toCsv', () => {
+  it('neutralizes text that would run as a spreadsheet formula', () => {
+    expect(
+      toCsv(
+        ['name', 'n'],
+        [
+          ['=HYPERLINK("http://x")', -5],
+          ['@SUM(A1)', 3],
+          ['+1', null],
+          ['-x', 0]
+        ]
+      )
+    ).toBe('name,n\n"\'=HYPERLINK(""http://x"")",-5\n\'@SUM(A1),3\n\'+1,\n\'-x,0')
+  })
+
   it('quotes cells that need it', () => {
     expect(
       toCsv(

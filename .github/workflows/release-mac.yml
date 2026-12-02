@@ -19,9 +19,10 @@ jobs:
   release:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      # Actions are pinned to exact commits so a moved tag can't change what runs here.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
@@ -46,12 +47,16 @@ jobs:
         run: |
           APP="dist/mac-arm64/DX Productivity.app"
           codesign --verify --deep --verbose=1 "$APP"
-          # The encrypted SQLite module must load from inside the packaged app.
-          ELECTRON_RUN_AS_NODE=1 "$APP/Contents/MacOS/DX Productivity" -e "
-            const D = require('$PWD/$APP/Contents/Resources/app.asar/node_modules/better-sqlite3-multiple-ciphers')
-            const db = new D(':memory:')
-            db.pragma(\"cipher='sqlcipher'\")
-            console.log('SQLite', db.prepare('select sqlite_version() v').get().v)"
+          # Fuses that block running code inside the app must be set.
+          FUSES=$(npx --yes @electron/fuses read --app "$APP")
+          echo "$FUSES"
+          for fuse in "RunAsNode is Disabled" "EnableNodeOptionsEnvironmentVariable is Disabled" \
+            "EnableNodeCliInspectArguments is Disabled" "EnableEmbeddedAsarIntegrityValidation is Enabled" \
+            "OnlyLoadAppFromAsar is Enabled"; do
+            echo "$FUSES" | grep -q "$fuse" || { echo "::error::Fuse not set: $fuse"; exit 1; }
+          done
+          # The app must start and create/reopen an encrypted database.
+          "$APP/Contents/MacOS/DX Productivity" --self-test
           ls -la dist/*.zip dist/*.dmg
 
       - name: Publish release

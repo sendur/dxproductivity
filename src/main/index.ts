@@ -1,10 +1,11 @@
-import { app, shell, BrowserWindow } from 'electron'
+import { app, shell, session, BrowserWindow } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { registerIpcHandlers } from './ipcHandlers'
 import * as sync from './sync'
 import * as updater from './updater'
+import { runSelfTest } from './selfTest'
 
 let mainWindow: BrowserWindow | null = null
 
@@ -19,7 +20,9 @@ function createWindow(): void {
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
-      sandbox: false
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false
     }
   })
   mainWindow = window
@@ -28,9 +31,14 @@ function createWindow(): void {
     window.show()
   })
 
+  // Links open in the default browser, and only if they're https.
   window.webContents.setWindowOpenHandler((details) => {
-    shell.openExternal(details.url)
+    if (isHttpsUrl(details.url)) void shell.openExternal(details.url)
     return { action: 'deny' }
+  })
+  // The window only ever shows the app itself.
+  window.webContents.on('will-navigate', (event, url) => {
+    if (url !== window.webContents.getURL()) event.preventDefault()
   })
 
   // HMR for renderer base on electron-vite cli.
@@ -42,8 +50,27 @@ function createWindow(): void {
   }
 }
 
-app.whenReady().then(() => {
+function isHttpsUrl(url: string): boolean {
+  try {
+    return new URL(url).protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
+if (process.argv.includes('--self-test')) {
+  app.whenReady().then(runSelfTest)
+} else {
+  app.whenReady().then(start)
+}
+
+function start(): void {
   electronApp.setAppUserModelId('com.sendur.dxproductivity')
+
+  // The app needs no camera, microphone, notifications, etc.
+  session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) =>
+    callback(false)
+  )
 
   // Default open or close DevTools by F12 in development
   // and ignore CommandOrControl + R in production.
@@ -63,7 +90,7 @@ app.whenReady().then(() => {
   app.on('activate', function () {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
-})
+}
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {

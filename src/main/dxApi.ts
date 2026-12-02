@@ -1,5 +1,6 @@
 import { requestJson, mapLimit } from './http'
 import { parseDatafeed, type DxTeam, type Row } from './transform'
+import { checkDxBaseUrl } from './urls'
 
 // DX Web API: https://docs.getdx.com/webapi/overview — bearer-token auth, Slack-style
 // method names (teams.list, queries.datafeed, ...) that return `{ ok, ... }`.
@@ -16,7 +17,9 @@ async function call<T extends DxEnvelope>(
   params: Record<string, string> = {}
 ): Promise<T> {
   const query = new URLSearchParams(params).toString()
-  const body = await requestJson<T>(`${baseUrl}/${method}${query ? `?${query}` : ''}`, {
+  // Every DX request goes through here, so the token can only ever reach a DX host.
+  const base = checkDxBaseUrl(baseUrl)
+  const body = await requestJson<T>(`${base}/${method}${query ? `?${query}` : ''}`, {
     headers: { Authorization: `Bearer ${token}` },
     label: `DX ${method}`
   })

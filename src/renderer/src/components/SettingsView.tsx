@@ -59,6 +59,7 @@ export function SettingsView({ dataset, onSaved }: Props): React.JSX.Element {
   const [bambooFields, setBambooFields] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
   const [savedAt, setSavedAt] = useState<number | null>(null)
+  const [saveError, setSaveError] = useState<string | null>(null)
 
   useEffect(() => {
     window.api.settings.get().then(setSettings)
@@ -90,6 +91,7 @@ export function SettingsView({ dataset, onSaved }: Props): React.JSX.Element {
 
   const save = async (): Promise<void> => {
     setSaving(true)
+    setSaveError(null)
     try {
       const saved = await window.api.settings.save(settings, {
         dxApiToken: dxToken,
@@ -103,6 +105,10 @@ export function SettingsView({ dataset, onSaved }: Props): React.JSX.Element {
       setFeedTokens({})
       setSavedAt(Date.now())
       onSaved()
+    } catch (err) {
+      // Electron prefixes IPC errors with "Error invoking remote method '…': Error: ".
+      setSaveError((err as Error).message.replace(/^.*?Error: /, ''))
+      setSavedAt(null)
     } finally {
       setSaving(false)
     }
@@ -130,6 +136,7 @@ export function SettingsView({ dataset, onSaved }: Props): React.JSX.Element {
           that&apos;s encrypted too, and history is kept until you remove a feed.
         </span>
         {savedAt && <span className="saved-flash">Saved ✓</span>}
+        {saveError && <span className="test-result fail">Not saved: {saveError}</span>}
         <button className="btn primary" onClick={save} disabled={saving}>
           {saving ? 'Saving…' : 'Save settings'}
         </button>

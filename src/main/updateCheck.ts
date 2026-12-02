@@ -1,4 +1,5 @@
 // Pure helpers for the self-updater (no Electron imports, so they can be unit tested).
+import { isReleaseAssetUrl, isReleasePageUrl } from './urls'
 
 export interface ReleaseInfo {
   version: string
@@ -46,11 +47,18 @@ export function pickUpdate(
   if (!release.tag_name || release.draft || release.prerelease) return null
   if (compareVersions(release.tag_name, currentVersion) <= 0) return null
   const asset = (release.assets ?? []).find((a) => a.name?.endsWith(`-${arch}-mac.zip`))
-  if (!asset?.name || !asset.browser_download_url) return null
+  // Only ever download from this repository's releases on github.com.
+  if (
+    !asset?.name ||
+    !asset.browser_download_url ||
+    !isReleaseAssetUrl(asset.browser_download_url)
+  ) {
+    return null
+  }
   return {
     version: release.tag_name.replace(/^v/i, ''),
     notes: release.body ?? '',
-    pageUrl: release.html_url ?? '',
+    pageUrl: release.html_url && isReleasePageUrl(release.html_url) ? release.html_url : '',
     assetName: asset.name,
     assetUrl: asset.browser_download_url,
     assetSize: asset.size ?? 0

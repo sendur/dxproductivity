@@ -251,8 +251,10 @@ export function trend(
 export function toCsv(header: string[], rows: (string | number | null)[][]): string {
   const cell = (v: string | number | null): string => {
     if (v === null || v === undefined) return ''
-    const s = String(v)
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+    // Text from DX/BambooHR that starts like a formula would run in Excel/Sheets, so it's
+    // prefixed with ' to keep it as text. Real numbers (including negatives) are untouched.
+    const s = typeof v === 'string' && /^[=+\-@\t\r]/.test(v) ? `'${v}` : String(v)
+    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
   }
   return [header, ...rows].map((r) => r.map(cell).join(',')).join('\n')
 }
