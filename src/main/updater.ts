@@ -20,7 +20,8 @@ let status: UpdateStatus = {
   state: 'idle',
   available: null,
   error: null,
-  progress: 0
+  progress: 0,
+  lastCheckedAt: null
 }
 let release: ReleaseInfo | null = null
 let listener: (status: UpdateStatus) => void = () => {}
@@ -56,12 +57,15 @@ export async function check(): Promise<UpdateStatus> {
     return status
   }
   setStatus({ state: 'checking', error: null })
+  // GitHub answers in a fraction of a second; keep "Checking…" up long enough to be seen.
+  const minimumShown = new Promise((r) => setTimeout(r, 700))
   try {
     const response = await net.fetch(LATEST_RELEASE, {
       headers: { Accept: 'application/vnd.github+json' }
     })
+    await minimumShown
     if (response.status === 404) {
-      setStatus({ state: 'idle', available: null })
+      setStatus({ state: 'idle', available: null, lastCheckedAt: new Date().toISOString() })
       return status
     }
     if (!response.ok) throw new Error(`GitHub returned HTTP ${response.status}`)
@@ -70,9 +74,11 @@ export async function check(): Promise<UpdateStatus> {
       state: 'idle',
       available: release
         ? { version: release.version, notes: release.notes, pageUrl: release.pageUrl }
-        : null
+        : null,
+      lastCheckedAt: new Date().toISOString()
     })
   } catch (err) {
+    await minimumShown
     setStatus({ state: 'idle', error: `Couldn't check for updates: ${(err as Error).message}` })
   }
   return status

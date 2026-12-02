@@ -8,5 +8,11 @@ export function useUpdateStatus(): UpdateStatus | null {
     window.api.update.status().then(setStatus)
     return window.api.update.onStatus(setStatus)
   }, [])
+  // Re-render every 30s so "checked 2 min ago" stays current.
+  const [, tick] = useState(0)
+  useEffect(() => {
+    const id = setInterval(() => tick((n) => n + 1), 30_000)
+    return () => clearInterval(id)
+  }, [])
   return status
 }

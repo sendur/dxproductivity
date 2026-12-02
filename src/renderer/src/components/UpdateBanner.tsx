@@ -1,3 +1,4 @@
+import { formatRelative } from '../utils/format'
 import type { UpdateStatus } from '../../../shared/types'
 
 export function UpdateBanner({
@@ -40,27 +41,44 @@ export function UpdateBanner({
 
 export function VersionInfo({ status }: { status: UpdateStatus | null }): React.JSX.Element | null {
   if (!status) return null
-  return (
-    <span>
-      Version {status.currentVersion}
-      {status.supported && (
-        <>
-          {' · '}
-          <button
-            className="btn link"
-            style={{ fontSize: 'inherit' }}
-            disabled={status.state !== 'idle'}
-            onClick={() => window.api.update.check()}
-          >
-            {status.state === 'checking' ? 'Checking…' : 'Check for updates'}
-          </button>
-        </>
-      )}
-      {status.supported && !status.available && status.error && (
-        <span className="test-result fail" style={{ display: 'block' }}>
-          {status.error}
+  // What the last check found, so clicking "Check for updates" always shows a result.
+  let result: React.ReactNode = null
+  if (status.supported && status.state === 'idle') {
+    if (status.error) {
+      result = <span className="test-result fail">{status.error}</span>
+    } else if (status.available) {
+      result = (
+        <span className="update-result">
+          Version {status.available.version} is available (see the banner above)
         </span>
-      )}
+      )
+    } else if (status.lastCheckedAt) {
+      result = (
+        <span className="update-result">
+          ✓ Up to date · checked {formatRelative(status.lastCheckedAt)}
+        </span>
+      )
+    }
+  }
+  return (
+    <span className="version-info">
+      <span>
+        Version {status.currentVersion}
+        {status.supported && (
+          <>
+            {' · '}
+            <button
+              className="btn link"
+              style={{ fontSize: 'inherit' }}
+              disabled={status.state !== 'idle'}
+              onClick={() => window.api.update.check()}
+            >
+              {status.state === 'checking' ? 'Checking…' : 'Check for updates'}
+            </button>
+          </>
+        )}
+      </span>
+      {result}
     </span>
   )
 }

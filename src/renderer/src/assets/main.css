@@ -510,6 +510,14 @@ td.heat {
   background: var(--warning-soft);
   border-color: var(--warning);
 }
+.version-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.version-info .update-result {
+  color: var(--good);
+}
 .banner.update {
   border-color: var(--accent);
   background: var(--series-1-soft);

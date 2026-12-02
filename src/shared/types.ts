@@ -191,4 +191,6 @@ export interface UpdateStatus {
   error: string | null
   /** Download progress 0..1 */
   progress: number
+  /** When the last check finished successfully (ISO), so the UI can say "up to date". */
+  lastCheckedAt: string | null
 }
