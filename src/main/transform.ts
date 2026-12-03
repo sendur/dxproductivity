@@ -50,6 +50,29 @@ export function toNumber(value: unknown): number | null {
   return null
 }
 
+/**
+ * Query parameters for queries.datafeed. Template variables (a JSON object, e.g.
+ * {"weeks": 4} for a query using $weeks) are sent as var-<name>, which is what DX expects.
+ */
+export function datafeedParams(feedToken: string, variablesJson: string): Record<string, string> {
+  const params: Record<string, string> = { feed_token: feedToken }
+  if (!variablesJson.trim()) return params
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(variablesJson)
+  } catch {
+    parsed = null
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Template variables must be a JSON object, e.g. {"weeks": 4}')
+  }
+  for (const [key, value] of Object.entries(parsed)) {
+    const name = key.replace(/^(\$|var-)/, '')
+    params[`var-${name}`] = String(value)
+  }
+  return params
+}
+
 /** Coerces dates/timestamps/"2026-03"-style strings to YYYY-MM-DD where possible. */
 export function toPeriod(value: unknown, fallback: string): string {
   if (value === null || value === undefined || value === '') return fallback

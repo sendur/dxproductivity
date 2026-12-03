@@ -1,5 +1,5 @@
 import { requestJson, mapLimit } from './http'
-import { parseDatafeed, type DxTeam, type Row } from './transform'
+import { datafeedParams, parseDatafeed, type DxTeam, type Row } from './transform'
 import { checkDxBaseUrl } from './urls'
 
 // DX Web API: https://docs.getdx.com/webapi/overview — bearer-token auth, Slack-style
@@ -82,16 +82,7 @@ export async function fetchDatafeed(
   feedToken: string,
   variables: string
 ): Promise<Row[]> {
-  const params: Record<string, string> = { feed_token: feedToken }
-  if (variables.trim()) {
-    let parsed: Record<string, unknown>
-    try {
-      parsed = JSON.parse(variables)
-    } catch {
-      throw new Error('Template variables must be a JSON object')
-    }
-    for (const [key, value] of Object.entries(parsed)) params[key] = String(value)
-  }
+  const params = datafeedParams(feedToken, variables)
   const body = await call<DxEnvelope>(baseUrl, token, 'queries.datafeed', params)
   return parseDatafeed(body)
 }

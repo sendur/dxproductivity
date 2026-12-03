@@ -143,46 +143,11 @@ You'll enter these in the app's **Settings** screen. Nothing goes in this repo.
 **DX API token.** In DX, go to Settings → Web API and create a token. It
 needs to read teams (`snapshots:read`) and queries.
 
-**DX datafeed tokens, one per query.** In DX Data Studio, write or open a
-query, share it as a datafeed and copy its `feed_token`. For per-engineer
-queries, return **one row per engineer** (optionally one per engineer per
-week or month). Each row needs:
-
-- an email column (any column with "email" in its name is detected
-  automatically)
-- one or more numeric columns. Every numeric column becomes a metric
-- optionally a period column (e.g. `week`). Without one, each sync is
-  stored as that day's value
-
-You can add as many feeds as you like and give each a default metric
-category. After the first sync, you can also re-categorize individual
-columns. Datafeeds return at most 1,000 rows. If you have many engineers ×
-periods, split the query or narrow it with template variables, and the app
-will warn you when a feed hits the limit.
-
-Example query shapes (table and column names are illustrative, so adapt them
-to your DX schema):
-
-```sql
--- per engineer
-select u.email, date_trunc('week', p.merged_at)::date as week,
-       count(*) as prs_merged,
-       avg(extract(epoch from p.merged_at - p.created_at) / 3600) as cycle_time_hours
-from pull_requests p join dx_users u on u.id = p.dx_user_id
-where p.merged_at > now() - interval '12 weeks'
-group by 1, 2;
-
--- per team (DORA)
-select t.name as team, date_trunc('week', d.deployed_at)::date as week,
-       count(*) as deployments_per_week,
-       avg(d.lead_time_seconds) / 3600 as lead_time_hours,
-       100.0 * avg(case when d.caused_incident then 1 else 0 end) as change_failure_pct,
-       avg(i.time_to_restore_seconds) / 3600 as time_to_restore_hours
-from deployments d join teams t on t.id = d.team_id
-left join incidents i on i.deployment_id = d.id
-where d.deployed_at > now() - interval '12 weeks'
-group by 1, 2;
-```
+**DX datafeed tokens, one per query.** The three queries the app needs, with setup
+steps, are in [`dx-queries/`](dx-queries/README.md): engineer delivery, engineer AI
+usage, and team DORA. Save each one in DX Data Studio, copy its datafeed token from the
+query's Share menu, and add it in **Settings → + Add feed**. Datafeeds return at most
+1,000 rows, and the app warns you when a feed hits that limit.
 
 **BambooHR API key and subdomain.** In BambooHR, click your avatar → API
 Keys → Add New Key. The key has the same access you do, so it needs

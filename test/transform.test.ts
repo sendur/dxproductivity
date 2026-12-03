@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   annualize,
+  datafeedParams,
   assignTeams,
   currentSalary,
   deriveLevel,
@@ -228,5 +229,21 @@ describe('compensation and promotions', () => {
     expect(detectPromotions(jobs)).toEqual([
       { date: '2025-03-01', fromTitle: 'Engineer', toTitle: 'Senior Engineer' }
     ])
+  })
+})
+
+describe('datafeedParams', () => {
+  it('sends template variables the way DX expects (var-<name>)', () => {
+    expect(datafeedParams('tok', '{"weeks": 4, "$team": "Web", "var-env": "production"}')).toEqual({
+      feed_token: 'tok',
+      'var-weeks': '4',
+      'var-team': 'Web',
+      'var-env': 'production'
+    })
+    expect(datafeedParams('tok', '  ')).toEqual({ feed_token: 'tok' })
+  })
+  it('rejects variables that are not a JSON object', () => {
+    expect(() => datafeedParams('tok', 'weeks=4')).toThrow(/JSON object/)
+    expect(() => datafeedParams('tok', '[1,2]')).toThrow(/JSON object/)
   })
 })

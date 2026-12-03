@@ -1,0 +1,67 @@
+{
+  "delivery": {
+    "ok": true,
+    "data": {
+      "columns": [
+        "email",
+        "week",
+        "prs_merged",
+        "cycle_time_hours",
+        "time_to_first_review_hours",
+        "revert_rate_pct",
+        "lines_changed",
+        "reviews_given",
+        "review_response_hours"
+      ],
+      "rows": [
+        ["ava@acme.com", "2026-11-23", "2", "15.0", "3.0", "50.0", "90", "1", "1.0"],
+        ["ava@acme.com", "2026-11-30", "1", "5.0", "1.0", "0.0", "10", "0", null],
+        ["cy@acme.com", "2026-11-23", "1", "8.0", "3.0", "0.0", "120", "2", "4.0"],
+        ["cy@acme.com", "2026-11-30", "0", null, null, null, "0", "0", null]
+      ]
+    }
+  },
+  "aiUsage": {
+    "ok": true,
+    "data": {
+      "columns": [
+        "email",
+        "week",
+        "ai_active_days",
+        "ai_tools_used",
+        "ai_code_pct",
+        "ai_tokens",
+        "ai_spend_usd"
+      ],
+      "rows": [
+        ["ava@acme.com", "2026-11-23", "4", "2", "50.0", "4500", "4.5"],
+        ["ava@acme.com", "2026-11-30", "1", "1", null, "300", "0.3"],
+        ["cy@acme.com", "2026-11-23", "0", "0", null, "0", "0.0"],
+        ["cy@acme.com", "2026-11-30", "0", "0", null, "0", "0.0"]
+      ]
+    }
+  },
+  "dora": {
+    "ok": true,
+    "data": {
+      "columns": [
+        "team",
+        "week",
+        "deployments_per_week",
+        "lead_time_hours",
+        "change_failure_pct",
+        "time_to_restore_hours"
+      ],
+      "rows": [
+        ["Platform", "2026-11-09", "0", null, null, null],
+        ["Platform", "2026-11-16", "0", null, null, null],
+        ["Platform", "2026-11-23", "1", null, "100.0", "0.5"],
+        ["Platform", "2026-11-30", "0", null, null, null],
+        ["Web", "2026-11-09", "0", null, null, null],
+        ["Web", "2026-11-16", "0", null, null, null],
+        ["Web", "2026-11-23", "4", "25.0", "25.0", "2.0"],
+        ["Web", "2026-11-30", "0", null, null, null]
+      ]
+    }
+  }
+}
