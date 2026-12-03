@@ -2,7 +2,7 @@
 -- In the app: Rows are "One per engineer", period column "week", default category "Speed".
 --
 -- One row per developer for one week, chosen by $weeks_ago. The app asks for this week and
--- last week on every sync, and walks further back with Settings → Load history. It keeps
+-- last week on every sync, and walks further back with Settings → Data → Full reload. It keeps
 -- every week it has seen; re-syncing a week replaces it. Rows = developers, so up to 1,000
 -- developers fit DX's 1,000-row datafeed limit.
 WITH weeks AS (

@@ -30,3 +30,11 @@ export const DEFAULT_ROLE_RULES: RoleRule[] = [
   { pattern: 'director', roleType: 'Management' },
   { pattern: 'head of', roleType: 'Management' }
 ]
+
+/** Sync schedules offered in Settings, in minutes. */
+export const SYNC_INTERVALS: { minutes: number; label: string }[] = [
+  { minutes: 60, label: 'Every hour' },
+  { minutes: 360, label: 'Every 6 hours' },
+  { minutes: 1440, label: 'Every day' },
+  { minutes: 10080, label: 'Every week' }
+]

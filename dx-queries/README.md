@@ -46,18 +46,21 @@ Each query returns **one week**, chosen by a `$weeks_ago` input: 0 is this week,
 last week, and so on. DX datafeeds return at most 1,000 rows, so history is fetched one
 week per request.
 
-- **Regular syncs** fetch this week and last week (`$weeks_ago` 0 and 1) and keep every
-  week they've seen. Re-syncing a week replaces it.
-- **Past weeks:** in the app, go to **Settings → Data → Load history from DX**, pick
-  how far back (3 months to 3 years), and click **Load history**. The app walks each
-  feed back one week at a time (progress shows at the top right) and stores every week
-  permanently. You only need to do this once.
+- **Scheduled syncs** fetch this week and last week (`$weeks_ago` 0 and 1) and keep
+  every week they've seen. Re-syncing a week replaces it. Pick how often in
+  **Settings → DX → Sync schedule** (every hour up to every week). If syncs were
+  missed while the app was closed, the next one fetches every week since the last.
+- **Past weeks:** in the app, go to **Settings → Data → Full reload from DX and
+  BambooHR**, pick how far back (3 months to 3 years), and click **Full reload**.
+  The app walks each feed back one week at a time (progress shows at the top
+  right), replaces those weeks, and re-pulls BambooHR. Older weeks are kept. Run it
+  once to load history, and again whenever you change a query.
 - **Previewing in Data Studio:** the query shows a `weeks_ago` input. Enter `0` (or any
   number of weeks back) and click Run.
 - **Row limit:** each request returns one row per developer (or per team for DORA), so
   up to 1,000 developers fit. The app warns if a feed reaches the limit.
 - **Queries saved before `$weeks_ago` existed** still sync, but can't load history. The
-  app says so when you click Load history. Paste the current SQL from this folder into
+  app says so when you run a full reload. Paste the current SQL from this folder into
   the saved query (the feed token stays the same).
 
 ## Prerequisites in DX

@@ -8,10 +8,12 @@ getting real value from AI, and track DORA metrics per team.
 
 ## Features
 
-- **Continuous sync.** Pulls on launch, then on a schedule you set (default
-  hourly) while the app is open. Each sync adds to the stored history in an
-  encrypted local database, so trends build up over time. See
-  [Where data is stored](#where-data-is-stored).
+- **Scheduled sync and full reload.** Syncs on a schedule you pick (every hour,
+  6 hours, day or week). If the app was closed or the Mac was asleep when a sync
+  was due, it runs at launch and catches up on every missed week. **Full reload**
+  re-fetches a chosen range (3 months to 3 years) from DX plus all of BambooHR.
+  Everything goes into an encrypted local database, so trends build up over
+  time. See [Where data is stored](#where-data-is-stored).
 - **Explore.** Pick a metric, group by any dimension, and choose average,
   median, p75, total, min or max. You get a ranked bar chart, a trend line
   across the filtered engineers, and a breakdown table with headcount,
@@ -194,9 +196,19 @@ npm run dev
 ```
 
 Open **Settings**, enter the keys above and click **Save settings**. The
-first sync starts a few seconds later. **Sync now** in the top bar forces a
-full refresh, including BambooHR compensation and job tables. Scheduled
-syncs re-pull those tables at most every 12 hours.
+first sync starts a few seconds later.
+
+- **Sync schedule** (Settings → DX): every hour, 6 hours, day or week. The top
+  bar shows when the next sync is due. A sync that was missed while the app was
+  closed runs at launch and fetches every week since the last one. A failed
+  sync is retried after 15 minutes.
+- **Sync now** (top bar): fetches this week and last week from DX and re-pulls
+  all BambooHR tables. Scheduled syncs re-pull the BambooHR compensation and job
+  tables at most every 12 hours.
+- **Full reload** (Settings → Data): pick a range and the app re-fetches every
+  week in it from DX, one week per request, replacing what's stored for those
+  weeks, and re-pulls all of BambooHR. Weeks older than the range are kept. Use
+  it to load history the first time or after changing a DX query.
 
 ## Publish a release
 

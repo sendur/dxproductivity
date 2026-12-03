@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { DEFAULT_ROLE_RULES } from '../../../shared/defaults'
+import { DEFAULT_ROLE_RULES, SYNC_INTERVALS } from '../../../shared/defaults'
 import {
   METRIC_CATEGORIES,
   type AppSettings,
@@ -60,8 +60,8 @@ export function SettingsView({ dataset, onSaved }: Props): React.JSX.Element {
   const [saving, setSaving] = useState(false)
   const [savedAt, setSavedAt] = useState<number | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
-  const [historyWeeks, setHistoryWeeks] = useState(52)
-  const [historyState, setHistoryState] = useState<'idle' | 'loading' | 'done'>('idle')
+  const [reloadWeeks, setReloadWeeks] = useState(52)
+  const [reloadState, setReloadState] = useState<'idle' | 'loading' | 'done'>('idle')
 
   useEffect(() => {
     window.api.settings.get().then(setSettings)
@@ -174,17 +174,28 @@ export function SettingsView({ dataset, onSaved }: Props): React.JSX.Element {
             value={settings.dx.baseUrl}
             onChange={(e) => update({ dx: { ...settings.dx, baseUrl: e.target.value } })}
           />
-          <label htmlFor="interval">Sync every (minutes)</label>
-          <input
+          <label htmlFor="interval">Sync schedule</label>
+          <select
             id="interval"
-            type="number"
-            min={5}
             value={settings.syncIntervalMinutes}
             onChange={(e) => update({ syncIntervalMinutes: Number(e.target.value) })}
-            style={{ width: 120 }}
-          />
+            style={{ width: 200 }}
+          >
+            {SYNC_INTERVALS.map((i) => (
+              <option key={i.minutes} value={i.minutes}>
+                {i.label}
+              </option>
+            ))}
+            {!SYNC_INTERVALS.some((i) => i.minutes === settings.syncIntervalMinutes) && (
+              <option value={settings.syncIntervalMinutes}>
+                Every {settings.syncIntervalMinutes} minutes
+              </option>
+            )}
+          </select>
           <span className="hint">
-            The app keeps pulling in the background while it&apos;s open. Minimum 5 minutes.
+            Syncs DX (this week and last week) and BambooHR while the app is open. If the app was
+            closed when a sync was due, it syncs at launch and fetches every week it missed. The
+            next sync time shows at the top right.
           </span>
         </div>
 
@@ -515,12 +526,12 @@ export function SettingsView({ dataset, onSaved }: Props): React.JSX.Element {
       <div className="card">
         <h2>Data</h2>
         <div className="control">
-          Load history from DX
+          Full reload from DX and BambooHR
           <div className="row">
             <select
-              value={historyWeeks}
-              onChange={(e) => setHistoryWeeks(Number(e.target.value))}
-              aria-label="How much history to load"
+              value={reloadWeeks}
+              onChange={(e) => setReloadWeeks(Number(e.target.value))}
+              aria-label="How far back to reload"
             >
               <option value={13}>Last 3 months</option>
               <option value={26}>Last 6 months</option>
@@ -530,26 +541,34 @@ export function SettingsView({ dataset, onSaved }: Props): React.JSX.Element {
             </select>
             <button
               className="btn"
-              disabled={historyState === 'loading'}
+              disabled={reloadState === 'loading'}
               onClick={async () => {
-                setHistoryState('loading')
-                await window.api.sync.loadHistory(historyWeeks)
-                setHistoryState('done')
+                if (
+                  !confirm(
+                    'Reload every week in this range from DX (replacing what is stored for those weeks), plus all teams and all BambooHR data?'
+                  )
+                ) {
+                  return
+                }
+                setReloadState('loading')
+                await window.api.sync.fullReload(reloadWeeks)
+                setReloadState('done')
               }}
             >
-              {historyState === 'loading' ? 'Loading…' : 'Load history'}
+              {reloadState === 'loading' ? 'Reloading…' : 'Full reload'}
             </button>
-            {historyState === 'loading' && (
+            {reloadState === 'loading' && (
               <span className="muted">Progress is shown at the top right.</span>
             )}
-            {historyState === 'done' && <span className="saved-flash">Done ✓</span>}
+            {reloadState === 'done' && <span className="saved-flash">Done ✓</span>}
           </div>
         </div>
         <span className="muted">
-          Syncs only fetch this week and last week. This walks each feed back one week at a time (DX
-          datafeeds return at most 1,000 rows) and keeps every week. Only needed once: after that,
-          history builds up on its own. Feeds must use the queries in dx-queries/, which page by
-          week with $weeks_ago.
+          Re-fetches every week in the range from DX, one week per request (datafeeds return at most
+          1,000 rows), and replaces what&apos;s stored for those weeks. It also refreshes all DX
+          teams and all BambooHR employees, salaries and job history. Weeks older than the range are
+          kept. Use it to load history the first time, or after changing a query. Feeds must use the
+          queries in dx-queries/, which page by week with $weeks_ago.
         </span>
         <div className="row">
           <button className="btn" onClick={() => window.api.data.loadSample()}>

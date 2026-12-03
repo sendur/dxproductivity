@@ -83,7 +83,7 @@ function start(): void {
   createWindow()
 
   // Continuous pull: sync shortly after launch, then on the configured interval.
-  sync.schedule(sync.isConfigured())
+  sync.startScheduler()
   // Installed Mac builds check GitHub Releases for a newer version.
   updater.start()
 

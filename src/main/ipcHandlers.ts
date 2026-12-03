@@ -33,7 +33,8 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
     // Settings are validated first (DX URL, BambooHR subdomain); nothing is stored if they fail.
     const saved = settingsStore.saveSettings(settings)
     secureStore.updateSecrets(secrets)
-    sync.schedule(sync.isConfigured())
+    // New schedule or keys: recompute the next sync (and run it shortly if it's due).
+    sync.startScheduler()
     return saved
   })
 
@@ -110,19 +111,12 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
 
   ipcMain.handle('sync:status', () => sync.getStatus())
 
-  ipcMain.handle('sync:history', async (_event, weeks: number) => {
-    // Up to 5 years, one request per feed per week.
-    const n = Math.max(3, Math.min(260, Math.round(Number(weeks) || 0)))
-    const status = await sync.runSync(true, n)
-    sync.schedule()
-    return status
-  })
+  ipcMain.handle('sync:reload', (_event, weeks: number) =>
+    // Up to 5 years, one request per DX feed per week.
+    sync.runSync({ reloadWeeks: Math.max(2, Math.min(260, Math.round(Number(weeks) || 0))) })
+  )
 
-  ipcMain.handle('sync:now', async () => {
-    const status = await sync.runSync(true)
-    sync.schedule()
-    return status
-  })
+  ipcMain.handle('sync:now', () => sync.runSync({ forceBamboo: true }))
 
   ipcMain.handle('export:csv', async (_event, filename: string, csv: string) => {
     const window = getMainWindow()

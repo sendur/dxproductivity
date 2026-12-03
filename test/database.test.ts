@@ -110,6 +110,29 @@ describe('history', () => {
     expect(store.getTeamPoints(null).map((p) => p.metric)).toEqual(['keep:t'])
   })
 
+  it('replaces a returned week, leaving other feeds, weeks and people alone', () => {
+    store.upsertPoints([
+      { metric: 'f1:prs', email: 'a', period: '2026-11-23', value: 1 },
+      { metric: 'f1:cycle', email: 'a', period: '2026-11-23', value: 9 },
+      { metric: 'f1:prs', email: 'a', period: '2026-11-16', value: 2 },
+      { metric: 'f10:prs', email: 'a', period: '2026-11-23', value: 3 },
+      { metric: 'f1:prs', email: 'left@x', period: '2026-11-23', value: 5 }
+    ])
+    store.upsertTeamPoints([{ metric: 'f1:deploys', team: 'Web', period: '2026-11-23', value: 4 }])
+    store.deleteFeedPeriods('f1', ['2026-11-23'], { emails: ['a'], teams: ['Web'] })
+    expect(
+      store
+        .getPoints(null)
+        .map((p) => `${p.metric} ${p.email} ${p.period}`)
+        .sort()
+    ).toEqual([
+      'f10:prs a 2026-11-23', // other feed untouched
+      'f1:prs a 2026-11-16', // other week untouched
+      'f1:prs left@x 2026-11-23' // someone DX no longer returns keeps their history
+    ])
+    expect(store.getTeamPoints(null)).toEqual([])
+  })
+
   it('loads a window plus each metric’s latest period, even when it is older', () => {
     store.upsertPoints([
       { metric: 'fresh', email: 'a', period: '2026-09-01', value: 1 },

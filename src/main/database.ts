@@ -147,6 +147,39 @@ export class Store {
     for (const p of points) upsert.run(p.metric, p.team, p.period, p.value)
   }
 
+  /**
+   * Before a re-fetched week is stored: removes the feed's values for those periods, for
+   * the engineers (emails) and teams DX returned, so values DX no longer reports don't
+   * linger. Anyone DX no longer returns (e.g. people who have left) keeps their history.
+   */
+  deleteFeedPeriods(
+    feedId: string,
+    periods: string[],
+    returned: { emails: string[]; teams: string[] }
+  ): void {
+    if (periods.length === 0) return
+    const prefix = `${feedId}:`
+    const targets: [string, string, string[]][] = [
+      ['points', 'email', returned.emails],
+      ['team_points', 'team', returned.teams]
+    ]
+    for (const [table, idColumn, ids] of targets) {
+      if (ids.length === 0) continue
+      this.db
+        .prepare(
+          `DELETE FROM ${table} WHERE substr(metric, 1, length(?)) = ?
+             AND period IN (SELECT value FROM json_each(?))
+             AND ${idColumn} IN (SELECT value FROM json_each(?))`
+        )
+        .run(
+          prefix,
+          prefix,
+          JSON.stringify([...new Set(periods)]),
+          JSON.stringify([...new Set(ids)])
+        )
+    }
+  }
+
   /** Drops stored values for metrics that no longer exist (e.g. a removed feed). */
   deletePointsExcept(liveMetricKeys: string[]): void {
     const keys = JSON.stringify(liveMetricKeys)
