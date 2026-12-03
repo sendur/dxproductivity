@@ -163,7 +163,15 @@ curl -fsSL https://raw.githubusercontent.com/sendur/dxproductivity/main/scripts/
 ```
 
 This downloads the latest release for your Mac (Apple Silicon or Intel), installs
-**DX Productivity** into Applications and opens it.
+**DX Productivity** and opens it. It goes into `/Applications` if you can write there,
+otherwise into your own `~/Applications` folder, so no admin rights are needed. To pick
+the folder yourself, for example your Desktop:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/sendur/dxproductivity/main/scripts/install-mac.sh | INSTALL_DIR="$HOME/Desktop" bash
+```
+
+The app updates itself wherever it's installed.
 
 **Updates:** every push to `main` builds a new version on GitHub Actions and
 publishes it as a [GitHub Release](https://github.com/sendur/dxproductivity/releases).
