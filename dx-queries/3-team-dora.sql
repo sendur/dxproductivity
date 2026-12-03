@@ -44,14 +44,16 @@ deploy_stats AS (
   GROUP BY 1, 2
 ),
 incs AS (
+  -- started_at / started_to_resolved are text in DX's docs but timestamp/number in some
+  -- accounts; going through ::text handles both (and treats blanks as missing).
   SELECT DISTINCT st.team,
-         date_trunc('week', NULLIF(i.started_at, '')::timestamptz) AS week,
+         date_trunc('week', NULLIF(i.started_at::text, '')::timestamptz) AS week,
          i.id,
-         NULLIF(i.started_to_resolved, '')::numeric / 3600.0 AS restore_hours
+         NULLIF(i.started_to_resolved::text, '')::numeric / 3600.0 AS restore_hours
   FROM incidents i
   JOIN dx_catalog_entity_incidents ei ON ei.incident_id = i.id
   JOIN service_teams st ON st.entity_id = ei.entity_id
-  WHERE NULLIF(i.started_at, '')::timestamptz >= (SELECT min(week) FROM weeks)
+  WHERE NULLIF(i.started_at::text, '')::timestamptz >= (SELECT min(week) FROM weeks)
     AND COALESCE(i.accepted, true)
     AND NOT COALESCE(i.deleted, false)
 ),
