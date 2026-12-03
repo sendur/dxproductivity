@@ -2,16 +2,15 @@ appId: com.sendur.dxproductivity
 productName: DX Productivity
 directories:
   buildResources: build
+# Allowlist: only the compiled app and its icon are packaged (production dependencies
+# from package.json are added automatically). Nothing else in the project folder can end
+# up in the app; scripts/check-package.mjs verifies the result before every release.
 files:
-  - '!**/.vscode/*'
-  - '!src/*'
-  - '!electron.vite.config.{js,ts,mjs,cjs}'
-  - '!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md}'
-  - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
-  - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
-  - '!{test,scripts,dx-queries,.github,.claude}/**'
+  - out/**
+  - resources/icon.png
+  - package.json
 asarUnpack:
-  - resources/**
+  - resources/icon.png
 win:
   executableName: DXProductivity
 nsis:

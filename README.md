@@ -170,9 +170,10 @@ This downloads the latest release for your Mac (Apple Silicon or Intel) into tha
 as **DX Productivity**, then opens it. No admin rights are needed. Running it again in
 the same folder replaces that copy.
 
-**Updates:** every push to `main` builds a new version on GitHub Actions and
-publishes it as a [GitHub Release](https://github.com/sendur/dxproductivity/releases).
-The app checks for one on launch and every 4 hours, and shows a banner. Click
+**Updates:** new versions are built on a Mac and published as [GitHub
+Releases](https://github.com/sendur/dxproductivity/releases) with `npm run release`
+(see [Publish a release](#publish-a-release)). The app checks for one on launch and
+every 4 hours, and shows a banner. Click
 **Install & restart** to update. You can also use **Check for updates** in the
 sidebar.
 
@@ -197,16 +198,54 @@ first sync starts a few seconds later. **Sync now** in the top bar forces a
 full refresh, including BambooHR compensation and job tables. Scheduled
 syncs re-pull those tables at most every 12 hours.
 
-## Build a distributable locally
+## Publish a release
+
+Releases are built and uploaded from your Mac, not by GitHub Actions. You need
+Node 22+ and the GitHub CLI signed in (`brew install gh && gh auth login`). Then, on
+an up-to-date `main` with no uncommitted changes:
 
 ```bash
-npm run build:mac   # or build:win / build:linux
+npm run release              # build, check, then ask before uploading
+npm run release -- --dry-run # build and check only; upload nothing
 ```
+
+The script will:
+
+1. Refuse to run unless `main` is clean and matches GitHub, so only committed code
+   ships.
+2. Choose the next version (latest release + 1), install exact dependencies
+   (`npm ci`), and run typecheck, lint and tests.
+3. Build the app for Apple Silicon and Intel.
+4. Verify the signature and security fuses, and run the app's self-test.
+5. Run the **package check** on the build folder, then on the exact `.zip` and `.dmg`
+   files it's about to upload (see below).
+6. Ask before uploading, then publish the release on GitHub.
+
+### What's in the app, and the package check
+
+The app is built from an allowlist (`electron-builder.yml`): the compiled code in
+`out/`, the icon, `package.json`, and the production libraries. Nothing else in the
+project folder can be packaged. API keys, settings and synced data never live in the
+project: they're in your user-data folder (see
+[Where data is stored](#where-data-is-stored)).
+
+`scripts/check-package.mjs` opens the built app's archive and fails if it finds:
+
+- any file outside the allowlist
+- data or secret files (databases, `secrets.json`, `db-key.json`, `settings.json`,
+  `.env`, `.csv`, private keys and similar)
+- anything that looks like a key or token (GitHub, AWS, Slack, Anthropic/OpenAI,
+  private keys, hard-coded `Bearer`/`Basic` credentials, this repo's test
+  credentials)
+- email addresses in the app's code other than the sample data's `@example.com`
+
+CI runs the same check on every push. Run it yourself any time with
+`npm run build && npx electron-builder --mac --dir && npm run check:package`.
 
 ## Development
 
 ```bash
-npm test          # unit tests for parsing, joins, AI segments and DORA
+npm test          # unit tests for parsing, joins, AI segments, DORA, URLs and updater
 npm run typecheck
 npm run lint
 ```
