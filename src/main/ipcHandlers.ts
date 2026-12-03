@@ -110,6 +110,14 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
 
   ipcMain.handle('sync:status', () => sync.getStatus())
 
+  ipcMain.handle('sync:history', async (_event, weeks: number) => {
+    // Up to 5 years, one request per feed per week.
+    const n = Math.max(3, Math.min(260, Math.round(Number(weeks) || 0)))
+    const status = await sync.runSync(true, n)
+    sync.schedule()
+    return status
+  })
+
   ipcMain.handle('sync:now', async () => {
     const status = await sync.runSync(true)
     sync.schedule()

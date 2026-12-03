@@ -1,7 +1,8 @@
 -- DX Productivity datafeed 3 of 3: DORA metrics per team (drives the DORA view)
 -- In the app: Rows are "One per team", period column "week", default category "DORA".
 --
--- One row per team per week for the last 4 weeks. Follows DX's system-based DORA
+-- One row per team for one week, chosen by $weeks_ago (see 1-engineer-delivery.sql).
+-- Follows DX's system-based DORA
 -- definitions: production deployments and incidents are attributed to teams through
 -- service ownership in the DX catalog (deployment/incident service identifiers must match
 -- catalog service identifiers, and each service needs an owner team).
@@ -10,11 +11,10 @@
 --   change_failure_pct     incidents / deployments x 100 (DX's definition)
 --   time_to_restore_hours  median time from incident start to resolution
 WITH weeks AS (
-  SELECT generate_series(
-           date_trunc('week', now()) - interval '3 weeks',
-           date_trunc('week', now()),
-           interval '1 week'
-         ) AS week
+  -- The one week to return: $weeks_ago = 0 is this week (Monday start), 1 is last week,
+  -- and so on. The app sets it; when previewing in Data Studio, enter 0.
+  SELECT date_trunc('week', now()) - make_interval(weeks => ($weeks_ago)::int) AS week,
+         date_trunc('week', now()) - make_interval(weeks => ($weeks_ago)::int - 1) AS week_end
 ),
 service_teams AS (
   SELECT DISTINCT e.id AS entity_id, e.identifier AS service_identifier, t.name AS team
@@ -32,7 +32,8 @@ deploys AS (
   JOIN deployment_service_memberships m ON m.deployment_id = d.id
   JOIN deployment_services s ON s.id = m.deployment_service_id
   JOIN service_teams st ON st.service_identifier = s.identifier
-  WHERE d.deployed_at >= (SELECT min(week) FROM weeks)
+  WHERE d.deployed_at >= (SELECT week FROM weeks)
+    AND d.deployed_at < (SELECT week_end FROM weeks)
     AND lower(COALESCE(d.environment, 'production')) = 'production'
     AND COALESCE(d.success, true)
 ),
@@ -53,7 +54,8 @@ incs AS (
   FROM incidents i
   JOIN dx_catalog_entity_incidents ei ON ei.incident_id = i.id
   JOIN service_teams st ON st.entity_id = ei.entity_id
-  WHERE NULLIF(i.started_at::text, '')::timestamptz >= (SELECT min(week) FROM weeks)
+  WHERE NULLIF(i.started_at::text, '')::timestamptz >= (SELECT week FROM weeks)
+    AND NULLIF(i.started_at::text, '')::timestamptz < (SELECT week_end FROM weeks)
     AND COALESCE(i.accepted, true)
     AND NOT COALESCE(i.deleted, false)
 ),

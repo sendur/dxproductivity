@@ -53,9 +53,15 @@ export function toNumber(value: unknown): number | null {
 /**
  * Query parameters for queries.datafeed. Template variables (a JSON object, e.g.
  * {"weeks": 4} for a query using $weeks) are sent as var-<name>, which is what DX expects.
+ * `weeksAgo` sets $weeks_ago, which the queries in dx-queries/ use to return one week.
  */
-export function datafeedParams(feedToken: string, variablesJson: string): Record<string, string> {
+export function datafeedParams(
+  feedToken: string,
+  variablesJson: string,
+  weeksAgo?: number
+): Record<string, string> {
   const params: Record<string, string> = { feed_token: feedToken }
+  if (weeksAgo !== undefined) params['var-weeks_ago'] = String(weeksAgo)
   if (!variablesJson.trim()) return params
   let parsed: unknown
   try {
@@ -68,9 +74,30 @@ export function datafeedParams(feedToken: string, variablesJson: string): Record
   }
   for (const [key, value] of Object.entries(parsed)) {
     const name = key.replace(/^(\$|var-)/, '')
+    // The app controls which week is fetched; a saved weeks_ago would break paging.
+    if (name === 'weeks_ago' && weeksAgo !== undefined) continue
     params[`var-${name}`] = String(value)
   }
   return params
+}
+
+/** Monday (UTC) of the week `weeksAgo` weeks before `today`, as YYYY-MM-DD. */
+export function weekStart(today: string, weeksAgo: number): string {
+  const d = new Date(`${today}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7) - 7 * weeksAgo)
+  return d.toISOString().slice(0, 10)
+}
+
+/**
+ * Whether a page fetched for the week starting `expected` actually went back in time. A
+ * query that ignores $weeks_ago keeps returning recent weeks; then every period is later
+ * than the requested week. An empty page is no evidence either way.
+ */
+export function pageReachesWeek(periods: string[], expected: string): boolean {
+  if (periods.length === 0) return true
+  const latestAllowed = new Date(`${expected}T00:00:00Z`)
+  latestAllowed.setUTCDate(latestAllowed.getUTCDate() + 6)
+  return periods.some((p) => p <= latestAllowed.toISOString().slice(0, 10))
 }
 
 /** Coerces dates/timestamps/"2026-03"-style strings to YYYY-MM-DD where possible. */

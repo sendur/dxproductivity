@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   annualize,
   datafeedParams,
+  pageReachesWeek,
+  weekStart,
   assignTeams,
   currentSalary,
   deriveLevel,
@@ -245,5 +247,28 @@ describe('datafeedParams', () => {
   it('rejects variables that are not a JSON object', () => {
     expect(() => datafeedParams('tok', 'weeks=4')).toThrow(/JSON object/)
     expect(() => datafeedParams('tok', '[1,2]')).toThrow(/JSON object/)
+  })
+})
+
+describe('weekly paging', () => {
+  it('sets $weeks_ago and keeps it under the app’s control', () => {
+    expect(datafeedParams('tok', '{"weeks_ago": 9, "env": "prod"}', 3)).toEqual({
+      feed_token: 'tok',
+      'var-weeks_ago': '3',
+      'var-env': 'prod'
+    })
+    expect(datafeedParams('tok', '', 0)).toEqual({ feed_token: 'tok', 'var-weeks_ago': '0' })
+  })
+  it('finds the Monday of the requested week (UTC)', () => {
+    expect(weekStart('2026-12-03', 0)).toBe('2026-11-30') // Thursday → Monday
+    expect(weekStart('2026-11-30', 0)).toBe('2026-11-30') // Monday
+    expect(weekStart('2026-12-06', 0)).toBe('2026-11-30') // Sunday
+    expect(weekStart('2026-12-03', 10)).toBe('2026-09-21')
+  })
+  it('detects a query that ignores $weeks_ago', () => {
+    expect(pageReachesWeek(['2026-09-21'], '2026-09-21')).toBe(true)
+    expect(pageReachesWeek(['2026-09-22'], '2026-09-21')).toBe(true) // non-Monday periods
+    expect(pageReachesWeek(['2026-11-23', '2026-11-30'], '2026-09-21')).toBe(false)
+    expect(pageReachesWeek([], '2026-09-21')).toBe(true)
   })
 })

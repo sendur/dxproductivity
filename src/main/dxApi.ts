@@ -80,9 +80,10 @@ export async function fetchDatafeed(
   baseUrl: string,
   token: string,
   feedToken: string,
-  variables: string
+  variables: string,
+  weeksAgo?: number
 ): Promise<Row[]> {
-  const params = datafeedParams(feedToken, variables)
+  const params = datafeedParams(feedToken, variables, weeksAgo)
   const body = await call<DxEnvelope>(baseUrl, token, 'queries.datafeed', params)
   return parseDatafeed(body)
 }

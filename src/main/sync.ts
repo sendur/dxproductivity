@@ -1,7 +1,7 @@
 import * as dataStore from './dataStore'
 import * as dxApi from './dxApi'
 import * as bambooApi from './bambooApi'
-import { mapLimit } from './http'
+import { HttpError, mapLimit } from './http'
 import { getSettings } from './settingsStore'
 import { getBambooApiKey, getDxApiToken, getFeedToken } from './secureStore'
 import {
@@ -14,7 +14,9 @@ import {
   parseCompensation,
   parseJobInfo,
   teamPaths,
+  pageReachesWeek,
   teamResolver,
+  weekStart,
   type Row
 } from './transform'
 import type {
@@ -90,12 +92,13 @@ export function isConfigured(): boolean {
   return !!getDxApiToken() && settings.dx.feeds.some((f) => f.hasToken)
 }
 
-export async function runSync(force: boolean): Promise<SyncStatus> {
+export async function runSync(force: boolean, historyWeeks = 0): Promise<SyncStatus> {
   if (status.running) return status
   setStatus({ running: true, stage: 'Starting', lastError: null, warnings: [] })
   const warnings: string[] = []
   try {
     await syncOnce(force, warnings, (stage) => setStatus({ stage }))
+    if (historyWeeks > 2) await loadHistory(historyWeeks, warnings, (stage) => setStatus({ stage }))
     setStatus({
       running: false,
       stage: '',
@@ -162,12 +165,7 @@ async function syncOnce(
   for (const feed of feeds) {
     stage(`Pulling DX datafeed "${feed.name}"`)
     try {
-      const rows = await dxApi.fetchDatafeed(
-        baseUrl,
-        dxToken,
-        getFeedToken(feed.id) ?? '',
-        feed.variables
-      )
+      const rows = await fetchRecentWeeks(baseUrl, dxToken, feed)
       const result = extractMetrics(feed, rows, today, resolveTeam)
       warnings.push(...result.warnings)
       newDefs.push(...result.metrics)
@@ -313,4 +311,77 @@ async function syncOnce(
     store.replaceEngineers([...engineers.values()])
     store.setMeta({ lastSyncAt: new Date().toISOString(), isSample: false, hrTablesFetchedAt })
   })
+}
+
+type Feed = ReturnType<typeof getSettings>['dx']['feeds'][number]
+
+/**
+ * This week and last week ($weeks_ago 0 and 1). A query saved before $weeks_ago existed may
+ * reject the variable; it's then fetched once as-is, returning whatever weeks it covers.
+ */
+async function fetchRecentWeeks(baseUrl: string, token: string, feed: Feed): Promise<Row[]> {
+  const feedToken = getFeedToken(feed.id) ?? ''
+  let thisWeek: Row[]
+  try {
+    thisWeek = await dxApi.fetchDatafeed(baseUrl, token, feedToken, feed.variables, 0)
+  } catch (err) {
+    const rejected = err instanceof HttpError && [400, 422].includes(err.status)
+    if (!rejected) throw err
+    return dxApi.fetchDatafeed(baseUrl, token, feedToken, feed.variables)
+  }
+  const lastWeek = await dxApi.fetchDatafeed(baseUrl, token, feedToken, feed.variables, 1)
+  return [...thisWeek, ...lastWeek]
+}
+
+/**
+ * Walks each feed back week by week ($weeks_ago 2 … weeks-1) and stores every week.
+ * DX datafeeds return at most 1,000 rows, so history is fetched one week per request.
+ */
+async function loadHistory(
+  weeks: number,
+  warnings: string[],
+  stage: (s: string) => void
+): Promise<void> {
+  const settings = getSettings()
+  const token = getDxApiToken()
+  if (!token) return
+  const store = dataStore.getStore()
+  const known = new Set(store.getMetricDefs().map((m) => m.key))
+  const resolveTeam = teamResolver(store.getTeams())
+  const today = new Date().toISOString().slice(0, 10)
+  for (const feed of settings.dx.feeds.filter((f) => f.hasToken)) {
+    const feedToken = getFeedToken(feed.id) ?? ''
+    for (let weeksAgo = 2; weeksAgo < weeks; weeksAgo++) {
+      stage(`Loading history: "${feed.name}", week ${weeksAgo + 1} of ${weeks}`)
+      let rows: Row[]
+      try {
+        rows = await dxApi.fetchDatafeed(
+          settings.dx.baseUrl,
+          token,
+          feedToken,
+          feed.variables,
+          weeksAgo
+        )
+      } catch (err) {
+        warnings.push(
+          `${feed.name}: history stopped at week ${weeksAgo + 1}: ${(err as Error).message}`
+        )
+        break
+      }
+      const page = extractMetrics(feed, rows, today, resolveTeam)
+      const periods = [...page.points, ...page.teamPoints].map((p) => p.period)
+      if (!pageReachesWeek(periods, weekStart(today, weeksAgo))) {
+        warnings.push(
+          `${feed.name}: its query doesn't page by week ($weeks_ago), so no history was loaded. Update it from dx-queries/.`
+        )
+        break
+      }
+      store.transaction(() => {
+        store.upsertPoints(page.points.filter((p) => known.has(p.metric)))
+        store.upsertTeamPoints(page.teamPoints.filter((p) => known.has(p.metric)))
+      })
+      // Be gentle with the DX API.
+      await new Promise((r) => setTimeout(r, 200))
+    }
+  }
 }

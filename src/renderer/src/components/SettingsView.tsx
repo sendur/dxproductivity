@@ -60,6 +60,8 @@ export function SettingsView({ dataset, onSaved }: Props): React.JSX.Element {
   const [saving, setSaving] = useState(false)
   const [savedAt, setSavedAt] = useState<number | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
+  const [historyWeeks, setHistoryWeeks] = useState(52)
+  const [historyState, setHistoryState] = useState<'idle' | 'loading' | 'done'>('idle')
 
   useEffect(() => {
     window.api.settings.get().then(setSettings)
@@ -512,6 +514,43 @@ export function SettingsView({ dataset, onSaved }: Props): React.JSX.Element {
 
       <div className="card">
         <h2>Data</h2>
+        <div className="control">
+          Load history from DX
+          <div className="row">
+            <select
+              value={historyWeeks}
+              onChange={(e) => setHistoryWeeks(Number(e.target.value))}
+              aria-label="How much history to load"
+            >
+              <option value={13}>Last 3 months</option>
+              <option value={26}>Last 6 months</option>
+              <option value={52}>Last 12 months</option>
+              <option value={104}>Last 2 years</option>
+              <option value={156}>Last 3 years</option>
+            </select>
+            <button
+              className="btn"
+              disabled={historyState === 'loading'}
+              onClick={async () => {
+                setHistoryState('loading')
+                await window.api.sync.loadHistory(historyWeeks)
+                setHistoryState('done')
+              }}
+            >
+              {historyState === 'loading' ? 'Loading…' : 'Load history'}
+            </button>
+            {historyState === 'loading' && (
+              <span className="muted">Progress is shown at the top right.</span>
+            )}
+            {historyState === 'done' && <span className="saved-flash">Done ✓</span>}
+          </div>
+        </div>
+        <span className="muted">
+          Syncs only fetch this week and last week. This walks each feed back one week at a time (DX
+          datafeeds return at most 1,000 rows) and keeps every week. Only needed once: after that,
+          history builds up on its own. Feeds must use the queries in dx-queries/, which page by
+          week with $weeks_ago.
+        </span>
         <div className="row">
           <button className="btn" onClick={() => window.api.data.loadSample()}>
             Load sample data

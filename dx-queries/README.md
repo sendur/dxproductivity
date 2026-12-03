@@ -24,7 +24,8 @@ What each one returns, per week:
 ## Set up each feed
 
 1. In DX, open **Data Studio**, create a new query, and paste the SQL file's contents.
-2. Run it to check the results, then **Save** it with the same name.
+2. Enter `0` for **weeks_ago**, run it to check the results, then **Save** it with the
+   same name.
 3. Open the query's **Share** menu and copy its datafeed token (`feed_token`).
 4. In the app, go to **Settings → + Add feed**, then fill in:
    - **Name:** the query name
@@ -33,25 +34,31 @@ What each one returns, per week:
    - **Default metric category:** as in the table above
    - **Period column:** `week`
    - Leave the email/team column blank (they're detected automatically) and leave
-     template variables empty
+     template variables empty (the app sets `$weeks_ago` itself)
 5. Click **Test feed**, then **Save settings**.
 
 Add the delivery feed before the AI usage feed. The AI Impact view uses the first
 AI metric it finds as AI usage, and `ai_active_days` should be that metric.
 
-## Limits and history
+## History and limits
 
-- **1,000 rows per feed:** DX's datafeed returns at most 1,000 rows. The engineer
-  feeds return the current and previous week, so `developers × 2` rows. That fits up to
-  500 developers. With more, change `interval '1 week'` in the `weeks` section to
-  `interval '0 weeks'` (current week only, up to 1,000 developers). The app warns you
-  if a feed reaches the limit.
-- **History builds up:** every sync stores the weeks it receives and replaces any week
-  it already had. Run it hourly (the default) and each week ends up complete.
-- **Backfilling older history:** to load past weeks once, temporarily widen the
-  `weeks` range in the saved query (for example `interval '12 weeks'` in DORA, or
-  fewer weeks for large engineer feeds so you stay under 1,000 rows). Then click
-  **Sync now** and change the query back.
+Each query returns **one week**, chosen by a `$weeks_ago` input: 0 is this week, 1 is
+last week, and so on. DX datafeeds return at most 1,000 rows, so history is fetched one
+week per request.
+
+- **Regular syncs** fetch this week and last week (`$weeks_ago` 0 and 1) and keep every
+  week they've seen. Re-syncing a week replaces it.
+- **Past weeks:** in the app, go to **Settings → Data → Load history from DX**, pick
+  how far back (3 months to 3 years), and click **Load history**. The app walks each
+  feed back one week at a time (progress shows at the top right) and stores every week
+  permanently. You only need to do this once.
+- **Previewing in Data Studio:** the query shows a `weeks_ago` input. Enter `0` (or any
+  number of weeks back) and click Run.
+- **Row limit:** each request returns one row per developer (or per team for DORA), so
+  up to 1,000 developers fit. The app warns if a feed reaches the limit.
+- **Queries saved before `$weeks_ago` existed** still sync, but can't load history. The
+  app says so when you click Load history. Paste the current SQL from this folder into
+  the saved query (the feed token stays the same).
 
 ## Prerequisites in DX
 

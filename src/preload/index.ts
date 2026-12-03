@@ -45,6 +45,8 @@ const api = {
   sync: {
     status: (): Promise<SyncStatus> => ipcRenderer.invoke('sync:status'),
     now: (): Promise<SyncStatus> => ipcRenderer.invoke('sync:now'),
+    /** Sync, then load this many weeks of history from every feed. */
+    loadHistory: (weeks: number): Promise<SyncStatus> => ipcRenderer.invoke('sync:history', weeks),
     onStatus: (fn: (status: SyncStatus) => void): (() => void) => subscribe('sync:status', fn)
   },
   update: {
