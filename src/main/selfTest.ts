@@ -18,6 +18,10 @@ export async function runSelfTest(): Promise<void> {
     const key = randomBytes(32).toString('hex')
     const db = openDatabase(path, key)
     db.prepare("INSERT INTO meta (key, value) VALUES ('probe', 'self-test-marker')").run()
+    db.prepare('INSERT INTO engineers (email, data) VALUES (?, ?)').run(
+      'probe@example.com',
+      JSON.stringify({ email: 'probe@example.com', name: 'Probe', salary: { annual: 123456 } })
+    )
     const { v } = db.prepare('SELECT sqlite_version() AS v').get() as { v: string }
     db.close()
     if (readFileSync(path).includes('self-test-marker'))
@@ -26,7 +30,7 @@ export async function runSelfTest(): Promise<void> {
     reopened.close()
     await checkSqlProcess(path, key)
     console.log(
-      `self-test ok: Electron ${process.versions.electron}, SQLite ${v}, encrypted, SQL view read-only`
+      `self-test ok: Electron ${process.versions.electron}, SQLite ${v}, encrypted, SQL view read-only without salaries`
     )
     app.exit(0)
   } catch (err) {
@@ -57,9 +61,11 @@ async function checkSqlProcess(path: string, key: string): Promise<void> {
     })
   try {
     child.postMessage({ kind: 'init', path, key })
-    const read = await ask(1, "SELECT value FROM meta WHERE key = 'probe'")
+    const read = await ask(1, 'SELECT data FROM engineers')
     if (!read.ok) throw new Error(`SQL view query failed: ${read.error}`)
-    const write = await ask(2, 'DELETE FROM meta')
+    if (JSON.stringify(read.result).includes('123456')) throw new Error('SQL view exposed a salary')
+    if (!JSON.stringify(read.result).includes('Probe')) throw new Error('SQL view returned no data')
+    const write = await ask(2, 'DELETE FROM engineers')
     if (write.ok) throw new Error('SQL view allowed a write')
   } finally {
     child.kill()

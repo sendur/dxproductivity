@@ -85,9 +85,13 @@ launch, and kept in the OS keychain the same way the API keys are.
 
 **SQL** in the sidebar runs SQLite queries against the app's local database.
 
-- **Read-only.** Queries run on a separate read-only connection, and anything
-  other than a read (INSERT, UPDATE, DELETE, DROP, ATTACH, PRAGMA…) is refused,
-  so a query can't change or lose data.
+- **No salaries.** Queries never touch the database file. They run on an
+  in-memory copy of the synced data that leaves out salaries and compensation
+  history entirely (no table, view or JSON field has them). The copy is
+  refreshed automatically after each sync; with years of data the first query
+  after a sync can take a few seconds.
+- **Read-only.** Anything other than a read (INSERT, UPDATE, DELETE, DROP,
+  ATTACH, PRAGMA…) is refused.
 - **Run** (⌘↵ / Ctrl+↵) runs the statement under the cursor, or the selected
   text, so one editor can hold several queries. Results show up to 5,000 rows;
   **Export CSV** saves them.
@@ -103,14 +107,13 @@ launch, and kept in the OS keychain the same way the API keys are.
 Start with these views; the raw tables (`points`, `metrics`, `engineers`…) are
 also there.
 
-| View                   | One row per                 | Columns                                                                                                                                        |
-| ---------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `v_metric_values`      | engineer × metric × week    | week, email, engineer, team, level, role_type, feed, metric, category, value, metric_key                                                       |
-| `v_team_metric_values` | team × metric × week (DORA) | week, team, feed, metric, category, value, metric_key                                                                                          |
-| `v_engineers`          | engineer                    | email, name, team, team_group, level, role_type, employment_type, job_title, department, hire_date, salary_annual, salary_currency, promotions |
-| `v_promotions`         | promotion                   | email, engineer, date, from_title, to_title                                                                                                    |
-| `v_compensation`       | compensation change         | email, engineer, start_date, amount, currency, paid_per, annual, reason, type                                                                  |
-| `v_job_history`        | job change                  | email, engineer, date, job_title, department, division, location                                                                               |
+| View                   | One row per                 | Columns                                                                                                        |
+| ---------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `v_metric_values`      | engineer × metric × week    | week, email, engineer, team, level, role_type, feed, metric, category, value, metric_key                       |
+| `v_team_metric_values` | team × metric × week (DORA) | week, team, feed, metric, category, value, metric_key                                                          |
+| `v_engineers`          | engineer                    | email, name, team, team_group, level, role_type, employment_type, job_title, department, hire_date, promotions |
+| `v_promotions`         | promotion                   | email, engineer, date, from_title, to_title                                                                    |
+| `v_job_history`        | job change                  | email, engineer, date, job_title, department, division, location                                               |
 
 `week` is the Monday the week starts, as `YYYY-MM-DD`, so `week >= date('now',
 '-90 days')` works for date ranges.
@@ -313,7 +316,7 @@ src/
     dataStore.ts       Opens the database, migrates old JSON files, loads data by window
     settingsStore.ts   Non-secret settings
     sampleData.ts      Fake org for "Explore with sample data"
-    sqlRunner.ts       SQL view: read-only connection, views, query guard
+    sqlRunner.ts       SQL view: salary-free in-memory copy, views, query guard
     sqlService.ts      Runs SQL-view queries in a separate process (sqlWorker.ts)
     ipcHandlers.ts     IPC surface exposed to the renderer
   preload/           contextBridge bridge (window.api)

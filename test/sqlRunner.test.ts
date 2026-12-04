@@ -4,7 +4,7 @@ import { tmpdir } from 'os'
 import { join } from 'path'
 import { randomBytes } from 'crypto'
 import { openDatabase, Store } from '../src/main/database'
-import { describeSchema, MAX_ROWS, openReadonly, runQuery } from '../src/main/sqlRunner'
+import { MAX_ROWS, SqlSession } from '../src/main/sqlRunner'
 import { splitStatements, statementAt } from '../src/shared/sql'
 import type { Engineer } from '../src/shared/types'
 
@@ -68,9 +68,8 @@ afterEach(() => {
 
 describe('SQL runner', () => {
   it('queries the friendly views', () => {
-    const db = openReadonly(path, KEY)
-    const r = runQuery(
-      db,
+    const sql = new SqlSession(path, KEY)
+    const r = sql.query(
       `SELECT week, engineer, team, level, metric, value FROM v_metric_values ORDER BY week;`
     )
     expect(r.columns).toEqual(['week', 'engineer', 'team', 'level', 'metric', 'value'])
@@ -78,18 +77,16 @@ describe('SQL runner', () => {
       ['2026-11-23', 'Ava Kim', 'Web', 'L5', 'Prs Merged', 3],
       ['2026-11-30', 'Ava Kim', 'Web', 'L5', 'Prs Merged', 5]
     ])
-    expect(runQuery(db, 'SELECT to_title, date FROM v_promotions').rows).toEqual([
+    expect(sql.query('SELECT to_title, date FROM v_promotions').rows).toEqual([
       ['Senior Engineer', '2026-03-01']
     ])
-    expect(runQuery(db, 'SELECT salary_annual, team_group FROM v_engineers').rows).toEqual([
-      [180000, 'Eng']
-    ])
-    db.close()
+    expect(sql.query('SELECT level, team_group FROM v_engineers').rows).toEqual([['L5', 'Eng']])
+    sql.close()
   })
 
   it('refuses anything that writes, attaches or sets pragmas', () => {
-    const db = openReadonly(path, KEY)
-    for (const sql of [
+    const sql = new SqlSession(path, KEY)
+    for (const statement of [
       'DELETE FROM points',
       "UPDATE engineers SET data = '{}'",
       'DROP TABLE points',
@@ -101,27 +98,26 @@ describe('SQL runner', () => {
       '  -- comment\n pragma table_info(points)',
       'VACUUM'
     ]) {
-      expect(() => runQuery(db, sql), sql).toThrow()
+      expect(() => sql.query(statement), statement).toThrow()
     }
-    expect(() => runQuery(db, 'SELECT 1; DELETE FROM points')).toThrow(/one statement/)
-    expect(runQuery(db, 'SELECT count(*) FROM points').rows).toEqual([[2]])
-    db.close()
+    expect(() => sql.query('SELECT 1; DELETE FROM points')).toThrow(/one statement/)
+    expect(sql.query('SELECT count(*) FROM points').rows).toEqual([[2]])
+    sql.close()
   })
 
   it('stops at the row limit', () => {
-    const db = openReadonly(path, KEY)
-    const r = runQuery(
-      db,
+    const sql = new SqlSession(path, KEY)
+    const r = sql.query(
       `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT i FROM n`
     )
     expect(r.rows).toHaveLength(MAX_ROWS)
     expect(r.truncated).toBe(true)
-    db.close()
+    sql.close()
   })
 
   it('describes tables and views for autocomplete, hiding app internals', () => {
-    const db = openReadonly(path, KEY)
-    const schema = describeSchema(db)
+    const sql = new SqlSession(path, KEY)
+    const schema = sql.schema()
     const names = schema.tables.map((t) => t.name)
     expect(names).toEqual(expect.arrayContaining(['points', 'engineers', 'v_metric_values']))
     expect(names).not.toContain('meta')
@@ -130,7 +126,46 @@ describe('SQL runner', () => {
       schema.tables.find((t) => t.name === 'v_metric_values')!.columns.map((c) => c.name)
     ).toContain('engineer')
     expect(schema.values).toEqual(expect.arrayContaining(['Prs Merged', 'Delivery', 'Speed', 'L5']))
-    db.close()
+    sql.close()
+  })
+
+  it('never exposes salaries or compensation, in any table or view', () => {
+    store.replaceEngineers([
+      {
+        ...ava,
+        compensationHistory: [
+          {
+            startDate: '2025-01-01',
+            amount: 170000,
+            currency: 'USD',
+            paidPer: 'Year',
+            annual: 170000,
+            reason: 'Merit',
+            type: 'Salary'
+          }
+        ]
+      }
+    ])
+    const sql = new SqlSession(path, KEY)
+    const everything = sql
+      .schema()
+      .tables.map((t) => JSON.stringify(sql.query(`SELECT * FROM ${t.name}`)))
+      .join('\n')
+    expect(everything).toContain('Ava Kim')
+    expect(everything).not.toMatch(/180000|170000|salary|compensation|Merit/i)
+    expect(sql.schema().tables.map((t) => t.name)).not.toContain('v_compensation')
+    expect(sql.query("SELECT json_extract(data, '$.jobTitle') FROM engineers").rows).toEqual([
+      ['Senior Engineer']
+    ])
+    sql.close()
+  })
+
+  it('picks up new data after a sync', () => {
+    const sql = new SqlSession(path, KEY)
+    expect(sql.query('SELECT count(*) FROM points').rows).toEqual([[2]])
+    store.upsertPoints([{ metric: 'f1:prs', email: 'ava@x.com', period: '2026-12-07', value: 1 }])
+    expect(sql.query('SELECT count(*) FROM points').rows).toEqual([[3]])
+    sql.close()
   })
 
   it('saves, lists and deletes queries', () => {

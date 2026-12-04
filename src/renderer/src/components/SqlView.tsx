@@ -36,7 +36,6 @@ ORDER BY team, metric;`
   {
     name: 'Level vs. metric, last 90 days',
     sql: `SELECT e.level, count(DISTINCT e.email) AS engineers,
-  round(avg(e.salary_annual)) AS avg_salary,
   round(avg(v.value), 2) AS avg_prs_merged
 FROM v_engineers e
 JOIN v_metric_values v ON v.email = e.email
@@ -61,9 +60,6 @@ ORDER BY week DESC, team, metric
 LIMIT 500;`
   }
 ]
-
-/** Columns blurred by "Hide compensation". */
-const COMP_COLUMN = /salary|annual|amount|compensation/i
 
 // Kept while the app is open, so switching views doesn't lose the draft.
 let draft = {
@@ -310,9 +306,10 @@ export function SqlView(): React.JSX.Element {
           />
         </div>
         <p className="muted small sql-hint">
-          Read-only. Runs the statement under the cursor, or the selected text. Autocomplete
-          suggests tables and columns as you type (Ctrl+Space to open it); inside quotes it suggests
-          metric, team and level names. Start with the <span className="mono">v_</span> views.
+          Read-only, and salaries are never included. Runs the statement under the cursor, or the
+          selected text. Autocomplete suggests tables and columns as you type (Ctrl+Space to open
+          it); inside quotes it suggests metric, team and level names. Start with the{' '}
+          <span className="mono">v_</span> views.
         </p>
 
         <div className="card sql-results">
@@ -350,13 +347,7 @@ export function SqlView(): React.JSX.Element {
                   {result.rows.map((row, r) => (
                     <tr key={r}>
                       {row.map((v, i) => (
-                        <td
-                          key={i}
-                          className={[
-                            typeof v === 'number' ? 'num' : '',
-                            COMP_COLUMN.test(result.columns[i]) ? 'comp' : ''
-                          ].join(' ')}
-                        >
+                        <td key={i} className={typeof v === 'number' ? 'num' : ''}>
                           {v === null ? <span className="muted">NULL</span> : String(v)}
                         </td>
                       ))}
