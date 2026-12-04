@@ -194,3 +194,30 @@ export interface UpdateStatus {
   /** When the last check finished successfully (ISO), so the UI can say "up to date". */
   lastCheckedAt: string | null
 }
+
+// ---- SQL view ----
+
+export interface SqlSchema {
+  tables: {
+    name: string
+    type: 'table' | 'view'
+    columns: { name: string; type: string }[]
+  }[]
+  /** Metric, feed, category, team, level and role names, for completing inside quotes. */
+  values: string[]
+}
+
+export interface SqlResult {
+  columns: string[]
+  rows: (string | number | null)[][]
+  /** More rows than MAX_ROWS matched; only the first ones are included. */
+  truncated: boolean
+  ms: number
+}
+
+export interface SavedQuery {
+  id: string
+  name: string
+  sql: string
+  updatedAt: string
+}

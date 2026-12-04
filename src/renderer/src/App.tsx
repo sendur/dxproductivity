@@ -7,19 +7,21 @@ import { EngineerDetail } from './components/EngineerDetail'
 import { SettingsView } from './components/SettingsView'
 import { AiImpactView } from './components/AiImpactView'
 import { DoraView } from './components/DoraView'
+import { SqlView } from './components/SqlView'
 import { UpdateBanner, VersionInfo } from './components/UpdateBanner'
 import { useUpdateStatus } from './hooks/useUpdateStatus'
 import { applyFilters, sinceFor, type Filters, type TimeWindow } from './utils/analytics'
 import { formatRelative } from './utils/format'
 import type { Dataset, SyncStatus } from '../../shared/types'
 
-type View = 'explore' | 'ai' | 'dora' | 'scorecard' | 'engineers' | 'settings'
+type View = 'explore' | 'ai' | 'dora' | 'scorecard' | 'engineers' | 'sql' | 'settings'
 const VIEWS: { id: View; label: string }[] = [
   { id: 'explore', label: 'Explore' },
   { id: 'ai', label: 'AI Impact' },
   { id: 'dora', label: 'DORA' },
   { id: 'scorecard', label: 'Scorecard' },
   { id: 'engineers', label: 'Engineers' },
+  { id: 'sql', label: 'SQL' },
   { id: 'settings', label: 'Settings' }
 ]
 
@@ -112,7 +114,7 @@ function App(): React.JSX.Element {
   )
   const selectedEngineer = dataset?.engineers.find((e) => e.email === selected) ?? null
   const hasData = !!dataset && (dataset.engineers.length > 0 || dataset.teamPoints.length > 0)
-  const analysisView = view !== 'settings'
+  const analysisView = view !== 'settings' && view !== 'sql'
 
   const syncNow = (): void => {
     window.api.sync.now().then(setStatus)
@@ -205,6 +207,7 @@ function App(): React.JSX.Element {
           )}
 
           {view === 'settings' && dataset && <SettingsView dataset={dataset} onSaved={reload} />}
+          {view === 'sql' && <SqlView />}
 
           {analysisView && dataset && !hasData && (
             <div className="card empty">

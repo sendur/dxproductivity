@@ -991,3 +991,151 @@ td.heat {
 td .tier {
   margin-left: 6px;
 }
+
+/* ---- SQL view ---- */
+.sql-layout {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  gap: 16px;
+  min-height: 0;
+}
+.sql-side {
+  align-self: start;
+  position: sticky;
+  top: 0;
+  max-height: calc(100vh - 110px);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 12px;
+}
+.sql-side-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--text-muted);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  margin-bottom: 4px;
+}
+.sql-item,
+.sql-table-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 6px;
+}
+.sql-item:hover,
+.sql-table-row:hover {
+  background: var(--surface-2);
+}
+.sql-item.active {
+  background: var(--series-1-soft);
+}
+.sql-item-open,
+.sql-caret,
+.sql-item-delete,
+.sql-columns button {
+  background: none;
+  border: none;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  padding: 4px 6px;
+}
+.sql-item-open {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sql-caret {
+  color: var(--text-muted);
+  padding: 4px 2px 4px 4px;
+}
+.sql-item-delete {
+  color: var(--text-muted);
+  visibility: hidden;
+}
+.sql-item:hover .sql-item-delete,
+.sql-item-delete:focus {
+  visibility: visible;
+}
+.sql-item-delete:hover {
+  color: var(--critical);
+}
+.sql-columns {
+  display: flex;
+  flex-direction: column;
+  padding-left: 18px;
+}
+.sql-columns button {
+  font-size: 12px;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+.sql-columns button:hover {
+  background: var(--surface-2);
+}
+.sql-main {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.sql-name {
+  flex: 0 1 320px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.sql-editor-wrap {
+  height: 260px;
+  resize: vertical;
+  overflow: hidden;
+  min-height: 120px;
+}
+.sql-editor {
+  height: 100%;
+}
+.sql-hint {
+  margin: 0;
+}
+.sql-results {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.sql-table-wrap {
+  max-height: 520px;
+}
+.sql-table-wrap td {
+  max-width: 420px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sql-error {
+  background: var(--critical-soft);
+  color: var(--critical);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+.small {
+  font-size: 12px;
+}
+kbd {
+  font: inherit;
+  font-size: 11px;
+  opacity: 0.8;
+  margin-left: 6px;
+}

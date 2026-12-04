@@ -3,8 +3,11 @@ import type {
   AppSettings,
   ConnectionTestResult,
   Dataset,
+  SavedQuery,
   SecretStatus,
   SecretsUpdate,
+  SqlResult,
+  SqlSchema,
   SyncStatus,
   UpdateStatus
 } from '../shared/types'
@@ -57,6 +60,17 @@ const api = {
     check: (): Promise<UpdateStatus> => ipcRenderer.invoke('update:check'),
     install: (): Promise<void> => ipcRenderer.invoke('update:install'),
     onStatus: (fn: (status: UpdateStatus) => void): (() => void) => subscribe('update:status', fn)
+  },
+  sql: {
+    /** Tables, views and columns for autocomplete. */
+    schema: (): Promise<SqlSchema> => ipcRenderer.invoke('sql:schema'),
+    /** Runs one read-only statement against the local database. */
+    run: (sql: string): Promise<SqlResult> => ipcRenderer.invoke('sql:run', sql),
+    stop: (): Promise<void> => ipcRenderer.invoke('sql:stop'),
+    listSaved: (): Promise<SavedQuery[]> => ipcRenderer.invoke('sql:listSaved'),
+    save: (query: { id?: string; name: string; sql: string }): Promise<SavedQuery> =>
+      ipcRenderer.invoke('sql:save', query),
+    deleteSaved: (id: string): Promise<void> => ipcRenderer.invoke('sql:deleteSaved', id)
   },
   exportCsv: (filename: string, csv: string): Promise<boolean> =>
     ipcRenderer.invoke('export:csv', filename, csv)

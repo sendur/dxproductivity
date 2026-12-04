@@ -12,7 +12,7 @@ import type {
 
 // All synced data lives in one SQLCipher-encrypted SQLite file. The key is random and kept
 // in the OS keychain (see getOrCreateDbKey).
-const DB_FILE = 'dxproductivity.db'
+export const DB_FILE = 'dxproductivity.db'
 
 let store: Store | null = null
 let warning: string | null = null

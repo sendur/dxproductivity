@@ -6,6 +6,7 @@ import { registerIpcHandlers } from './ipcHandlers'
 import * as sync from './sync'
 import * as updater from './updater'
 import { runSelfTest } from './selfTest'
+import * as sqlService from './sqlService'
 
 let mainWindow: BrowserWindow | null = null
 
@@ -91,6 +92,9 @@ function start(): void {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
 }
+
+// Ends a running SQL-view query with the app.
+app.on('will-quit', () => sqlService.stop())
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {

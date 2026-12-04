@@ -6,10 +6,12 @@ import * as dataStore from './dataStore'
 import * as sync from './sync'
 import * as updater from './updater'
 import * as dxApi from './dxApi'
+import * as sqlService from './sqlService'
+import { randomUUID } from 'crypto'
 import * as bambooApi from './bambooApi'
 import { normalizeSubdomain } from './urls'
 import { buildSampleDataset } from './sampleData'
-import type { AppSettings, ConnectionTestResult, SecretsUpdate } from '../shared/types'
+import type { AppSettings, ConnectionTestResult, SavedQuery, SecretsUpdate } from '../shared/types'
 
 export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): void {
   const send = (channel: string, payload?: unknown): void =>
@@ -38,11 +40,37 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
     return saved
   })
 
+  // SQL view: read-only queries in a worker; saved queries live in the encrypted database.
+  ipcMain.handle('sql:schema', () => sqlService.getSchema())
+  ipcMain.handle('sql:run', (_event, sql: string) => sqlService.run(sql))
+  ipcMain.handle('sql:stop', () => sqlService.stop())
+  ipcMain.handle('sql:listSaved', () => dataStore.getStore().getSavedQueries())
+  ipcMain.handle('sql:save', (_event, query: { id?: string; name: string; sql: string }) => {
+    const name = String(query?.name ?? '')
+      .trim()
+      .slice(0, 200)
+    const sql = String(query?.sql ?? '')
+    if (!name) throw new Error('Give the query a name')
+    if (sql.length > 100_000) throw new Error('Query is too long')
+    const saved: SavedQuery = {
+      id: typeof query.id === 'string' && query.id ? query.id : randomUUID(),
+      name,
+      sql,
+      updatedAt: new Date().toISOString()
+    }
+    dataStore.getStore().saveQuery(saved)
+    return saved
+  })
+  ipcMain.handle('sql:deleteSaved', (_event, id: string) =>
+    dataStore.getStore().deleteQuery(String(id))
+  )
+
   ipcMain.handle('secrets:status', () => secureStore.getSecretStatus())
 
   ipcMain.handle('secrets:clearAll', () => {
     secureStore.clearSecrets()
     dataStore.clear()
+    dataStore.getStore().deleteAllQueries()
     sync.stop()
     send('data:updated')
   })

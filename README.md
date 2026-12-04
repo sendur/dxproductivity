@@ -35,6 +35,9 @@ getting real value from AI, and track DORA metrics per team.
 - **Engineers.** A searchable, sortable roster. Click anyone to see their
   team path, level, salary, job history (with promotions marked), compensation
   history, and a sparkline per metric compared with the median for their level.
+- **SQL.** Write raw SQL against the local database, with autocomplete for
+  tables, columns and (inside quotes) metric, team and level names. Save and
+  reopen queries, export results to CSV. See [SQL view](#sql-view).
 - **Filters.** Time window, team group, team, level, role type and
   employment type apply to every view.
 - CSV export from every view, and a **Hide compensation** toggle that blurs
@@ -77,6 +80,40 @@ launch, and kept in the OS keychain the same way the API keys are.
   removed), it's moved aside as `dxproductivity.unreadable-<time>.db`, and a
   fresh one is created and refilled by the next sync. History that DX no
   longer returns can't be recovered in that case.
+
+## SQL view
+
+**SQL** in the sidebar runs SQLite queries against the app's local database.
+
+- **Read-only.** Queries run on a separate read-only connection, and anything
+  other than a read (INSERT, UPDATE, DELETE, DROP, ATTACH, PRAGMA…) is refused,
+  so a query can't change or lose data.
+- **Run** (⌘↵ / Ctrl+↵) runs the statement under the cursor, or the selected
+  text, so one editor can hold several queries. Results show up to 5,000 rows;
+  **Export CSV** saves them.
+- **Stop** ends a slow query at once; queries also stop after 60 seconds. They
+  run in a separate process, so the app stays responsive.
+- **Autocomplete** suggests keywords, tables and columns as you type
+  (including after an alias such as `e.`), and metric, feed, team and level
+  names inside quotes. Ctrl+Space opens it.
+- **Saved queries** are kept in the encrypted database. Deleting synced data
+  keeps them; **Remove all keys & data** deletes them too. **Examples** has
+  starter queries.
+
+Start with these views; the raw tables (`points`, `metrics`, `engineers`…) are
+also there.
+
+| View                   | One row per                 | Columns                                                                                                                                        |
+| ---------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `v_metric_values`      | engineer × metric × week    | week, email, engineer, team, level, role_type, feed, metric, category, value, metric_key                                                       |
+| `v_team_metric_values` | team × metric × week (DORA) | week, team, feed, metric, category, value, metric_key                                                                                          |
+| `v_engineers`          | engineer                    | email, name, team, team_group, level, role_type, employment_type, job_title, department, hire_date, salary_annual, salary_currency, promotions |
+| `v_promotions`         | promotion                   | email, engineer, date, from_title, to_title                                                                                                    |
+| `v_compensation`       | compensation change         | email, engineer, start_date, amount, currency, paid_per, annual, reason, type                                                                  |
+| `v_job_history`        | job change                  | email, engineer, date, job_title, department, division, location                                                                               |
+
+`week` is the Monday the week starts, as `YYYY-MM-DD`, so `week >= date('now',
+'-90 days')` works for date ranges.
 
 ## How AI segments work
 
@@ -276,9 +313,11 @@ src/
     dataStore.ts       Opens the database, migrates old JSON files, loads data by window
     settingsStore.ts   Non-secret settings
     sampleData.ts      Fake org for "Explore with sample data"
+    sqlRunner.ts       SQL view: read-only connection, views, query guard
+    sqlService.ts      Runs SQL-view queries in a separate process (sqlWorker.ts)
     ipcHandlers.ts     IPC surface exposed to the renderer
   preload/           contextBridge bridge (window.api)
-  renderer/          React UI (Explore, AI Impact, DORA, Scorecard, Engineers, Settings)
+  renderer/          React UI (Explore, AI Impact, DORA, Scorecard, Engineers, SQL, Settings)
     src/utils/aiSegments.ts  AI usage × performance classification
     src/utils/dora.ts        DORA mapping, units, levels and team/org rollups
   shared/            Types and defaults shared by main and renderer

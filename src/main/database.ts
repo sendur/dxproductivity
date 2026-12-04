@@ -1,7 +1,14 @@
 // Encrypted local database (SQLite + SQLCipher). No Electron imports, so it can be unit
 // tested; dataStore.ts supplies the file path and the Keychain-protected key.
 import Database from 'better-sqlite3-multiple-ciphers'
-import type { Engineer, MetricDef, MetricPoint, TeamInfo, TeamMetricPoint } from '../shared/types'
+import type {
+  Engineer,
+  MetricDef,
+  SavedQuery,
+  MetricPoint,
+  TeamInfo,
+  TeamMetricPoint
+} from '../shared/types'
 
 export type Db = Database.Database
 
@@ -25,6 +32,9 @@ const SCHEMA = `
   ) WITHOUT ROWID;
   CREATE INDEX IF NOT EXISTS team_points_period ON team_points (period);
   CREATE TABLE IF NOT EXISTS engineers (email TEXT PRIMARY KEY, data TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS saved_queries (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, sql TEXT NOT NULL, updated_at TEXT NOT NULL
+  );
 `
 
 /**
@@ -249,6 +259,32 @@ export class Store {
     this.db.prepare('DELETE FROM engineers').run()
     const insert = this.db.prepare('INSERT OR REPLACE INTO engineers (email, data) VALUES (?, ?)')
     for (const e of engineers) insert.run(e.email, JSON.stringify(e))
+  }
+
+  // ---- Saved SQL queries (kept when synced data is deleted) ----
+
+  getSavedQueries(): SavedQuery[] {
+    return this.db
+      .prepare(
+        'SELECT id, name, sql, updated_at AS updatedAt FROM saved_queries ORDER BY name COLLATE NOCASE'
+      )
+      .all() as SavedQuery[]
+  }
+
+  saveQuery(query: SavedQuery): void {
+    this.db
+      .prepare(
+        'INSERT OR REPLACE INTO saved_queries (id, name, sql, updated_at) VALUES (?, ?, ?, ?)'
+      )
+      .run(query.id, query.name, query.sql, query.updatedAt)
+  }
+
+  deleteQuery(id: string): void {
+    this.db.prepare('DELETE FROM saved_queries WHERE id = ?').run(id)
+  }
+
+  deleteAllQueries(): void {
+    this.db.prepare('DELETE FROM saved_queries').run()
   }
 
   clear(): void {
