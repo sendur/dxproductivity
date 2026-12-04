@@ -23,8 +23,6 @@ function engineer(email: string, level = 'L4'): Engineer {
     roleType: 'Backend',
     employmentType: 'Full-Time',
     hireDate: '',
-    salary: null,
-    compensationHistory: [],
     jobHistory: [],
     promotions: []
   }

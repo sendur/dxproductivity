@@ -1,4 +1,4 @@
-import { annualize, currentSalary, detectPromotions } from './transform'
+import { detectPromotions } from './transform'
 import type {
   Dataset,
   Engineer,
@@ -46,14 +46,6 @@ const LEVEL_TITLE: Record<string, string> = {
   L6: 'Staff ',
   L7: 'Principal '
 }
-const BASE_SALARY: Record<string, number> = {
-  L3: 125000,
-  L4: 150000,
-  L5: 185000,
-  L6: 225000,
-  L7: 270000
-}
-
 const METRICS: Omit<MetricDef, 'feedId' | 'feedName' | 'key' | 'grain'>[] = [
   { name: 'PRs Merged Per Week', category: 'Speed' },
   { name: 'Cycle Time Hours', category: 'Speed' },
@@ -154,21 +146,6 @@ export function buildSampleDataset(): Dataset {
     } else {
       jobHistory[0].jobTitle = `${LEVEL_TITLE[level]}${roleTitle}`
     }
-    const base = BASE_SALARY[level] * (0.9 + rand() * 0.2)
-    const compensationHistory = jobHistory.map((job, j) => {
-      const amount = Math.round((base * (j === jobHistory.length - 1 ? 1 : 0.88)) / 1000) * 1000
-      const paidPer = contractor ? 'Hour' : 'Year'
-      const raw = contractor ? Math.round(amount / 2080) : amount
-      return {
-        startDate: job.date,
-        amount: raw,
-        currency: 'USD',
-        paidPer,
-        annual: annualize(raw, paidPer),
-        reason: j === 0 ? 'New Hire' : 'Promotion',
-        type: contractor ? 'Hourly' : 'Salary'
-      }
-    })
 
     engineers.push({
       email,
@@ -183,8 +160,6 @@ export function buildSampleDataset(): Dataset {
       roleType,
       employmentType: contractor ? 'Contractor' : 'Full-Time',
       hireDate,
-      salary: currentSalary(compensationHistory, today.toISOString().slice(0, 10)),
-      compensationHistory,
       jobHistory,
       promotions: detectPromotions(jobHistory)
     })

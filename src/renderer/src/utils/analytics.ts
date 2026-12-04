@@ -190,7 +190,6 @@ export interface GroupRow {
   /** Engineers in the group that have a value for the metric. */
   withData: number
   value: number | null
-  avgSalary: number | null
   /** Engineers promoted in the last 12 months. */
   promotedLast12mo: number
 }
@@ -214,13 +213,11 @@ export function groupBy(
   }
   return [...groups].map(([key, members]) => {
     const metricValues = members.map((e) => values.get(e.email)).filter((v) => v !== undefined)
-    const salaries = members.map((e) => e.salary?.annual).filter((v) => v !== undefined)
     return {
       key: dimension === 'engineer' ? members[0].name : key,
       engineers: members,
       withData: metricValues.length,
       value: aggregate(metricValues as number[], how),
-      avgSalary: aggregate(salaries as number[], 'avg'),
       promotedLast12mo: members.filter((e) => promotedWithin(e, 365, today)).length
     }
   })

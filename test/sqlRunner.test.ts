@@ -26,15 +26,6 @@ const ava: Engineer = {
   roleType: 'Frontend',
   employmentType: 'Full-Time',
   hireDate: '2022-01-01',
-  salary: {
-    annual: 180000,
-    currency: 'USD',
-    rawAmount: 180000,
-    paidPer: 'Year',
-    effectiveDate: '',
-    reason: ''
-  },
-  compensationHistory: [],
   jobHistory: [],
   promotions: [{ date: '2026-03-01', fromTitle: 'Engineer', toTitle: 'Senior Engineer' }]
 }
@@ -130,22 +121,14 @@ describe('SQL runner', () => {
   })
 
   it('never exposes salaries or compensation, in any table or view', () => {
-    store.replaceEngineers([
-      {
+    // Written directly, as an older version might have left it.
+    store.db.prepare('UPDATE engineers SET data = ?').run(
+      JSON.stringify({
         ...ava,
-        compensationHistory: [
-          {
-            startDate: '2025-01-01',
-            amount: 170000,
-            currency: 'USD',
-            paidPer: 'Year',
-            annual: 170000,
-            reason: 'Merit',
-            type: 'Salary'
-          }
-        ]
-      }
-    ])
+        salary: { annual: 180000 },
+        compensationHistory: [{ amount: 170000, reason: 'Merit' }]
+      })
+    )
     const sql = new SqlSession(path, KEY)
     const everything = sql
       .schema()

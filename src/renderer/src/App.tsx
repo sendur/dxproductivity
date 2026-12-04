@@ -74,7 +74,6 @@ function App(): React.JSX.Element {
   const [filters, setFilters] = useState<Filters>({})
   const [timeWindow, setTimeWindow] = useState<TimeWindow>(90)
   const [selected, setSelected] = useState<string | null>(null)
-  const [hideComp, setHideComp] = useState(false)
   const [warningsOpen, setWarningsOpen] = useState(false)
   const updateStatus = useUpdateStatus()
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -121,7 +120,7 @@ function App(): React.JSX.Element {
   }
 
   return (
-    <div className={`app${hideComp ? ' hide-comp' : ''}`}>
+    <div className="app">
       <nav className="sidebar">
         <div className="brand">
           DX Productivity
@@ -137,14 +136,6 @@ function App(): React.JSX.Element {
           </button>
         ))}
         <div className="sidebar-footer">
-          <label className="checkbox" title="Blur salaries, e.g. while screen sharing">
-            <input
-              type="checkbox"
-              checked={hideComp}
-              onChange={(e) => setHideComp(e.target.checked)}
-            />
-            Hide compensation
-          </label>
           {dataset && (
             <span>
               {dataset.engineers.length} engineers · {dataset.metrics.length} metrics
@@ -214,8 +205,8 @@ function App(): React.JSX.Element {
               <h2>No data yet</h2>
               <p>
                 Add your DX API token and at least one Data Studio datafeed in Settings. You can
-                also add BambooHR for levels, salaries and promotions. The app then pulls new data
-                on a schedule.
+                also add BambooHR for levels and promotions. The app then pulls new data on a
+                schedule.
               </p>
               <div className="row">
                 <button className="btn primary" onClick={() => setView('settings')}>

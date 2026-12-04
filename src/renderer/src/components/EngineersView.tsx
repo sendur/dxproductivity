@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { compareLevels, engineerValues, toCsv, type TimeWindow } from '../utils/analytics'
-import { formatDate, formatMoney, formatNumber } from '../utils/format'
+import { formatDate, formatNumber } from '../utils/format'
 import type { Dataset, Engineer } from '../../../shared/types'
 
 interface Props {
@@ -14,7 +14,6 @@ type Column = {
   key: string
   label: string
   num?: boolean
-  comp?: boolean
   value: (e: Engineer) => string | number | null
   render?: (e: Engineer) => React.ReactNode
 }
@@ -43,14 +42,6 @@ export function EngineersView({
     { key: 'level', label: 'Level', value: (e) => e.level },
     { key: 'role', label: 'Role type', value: (e) => e.roleType },
     { key: 'employment', label: 'Employment', value: (e) => e.employmentType },
-    {
-      key: 'salary',
-      label: 'Salary (annual)',
-      num: true,
-      comp: true,
-      value: (e) => e.salary?.annual ?? null,
-      render: (e) => formatMoney(e.salary?.annual, e.salary?.currency)
-    },
     {
       key: 'lastPromo',
       label: 'Last promotion',
@@ -136,7 +127,7 @@ export function EngineersView({
         <div className="card-header">
           <h2>Engineers</h2>
           <span className="muted">
-            {sorted.length} shown · click a row to see compensation, promotions and metric history
+            {sorted.length} shown · click a row to see job history, promotions and metric history
           </span>
         </div>
         <div className="table-wrap" style={{ maxHeight: 'calc(100vh - 290px)' }}>
@@ -161,10 +152,7 @@ export function EngineersView({
               {sorted.map((e) => (
                 <tr key={e.email} className="clickable" onClick={() => onSelectEngineer(e.email)}>
                   {columns.map((c) => (
-                    <td
-                      key={c.key}
-                      className={[c.num ? 'num' : '', c.comp ? 'comp' : ''].join(' ')}
-                    >
+                    <td key={c.key} className={c.num ? 'num' : ''}>
                       {c.render ? c.render(e) : (c.value(e) ?? '—')}
                     </td>
                   ))}

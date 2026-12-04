@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { Sparkline } from './Charts'
 import { aggregate, engineerValues, historyLabel, type TimeWindow } from '../utils/analytics'
-import { formatDate, formatMoney, formatNumber } from '../utils/format'
+import { formatDate, formatNumber } from '../utils/format'
 import type { Dataset, Engineer } from '../../../shared/types'
 
 interface Props {
@@ -56,15 +56,6 @@ export function EngineerDetail({
             <dd>{engineer.employmentType}</dd>
             <dt>Hire date</dt>
             <dd>{formatDate(engineer.hireDate)}</dd>
-            <dt>Current salary</dt>
-            <dd className="comp">
-              {engineer.salary
-                ? `${formatMoney(engineer.salary.annual, engineer.salary.currency)} / year` +
-                  (engineer.salary.paidPer.toLowerCase().startsWith('year')
-                    ? ''
-                    : ` (${formatMoney(engineer.salary.rawAmount, engineer.salary.currency)} per ${engineer.salary.paidPer.toLowerCase()})`)
-                : '—'}
-            </dd>
             <dt>Promotions</dt>
             <dd>
               {engineer.promotions.length
@@ -137,41 +128,6 @@ export function EngineerDetail({
                   <tr>
                     <td colSpan={4} className="muted">
                       No BambooHR job history
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div className="card">
-          <h2>Compensation history</h2>
-          <div className="table-wrap comp">
-            <table>
-              <thead>
-                <tr>
-                  <th>Effective</th>
-                  <th className="num">Pay rate</th>
-                  <th className="num">Annualized</th>
-                  <th>Reason</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[...engineer.compensationHistory].reverse().map((c, i) => (
-                  <tr key={`${c.startDate}-${i}`}>
-                    <td>{formatDate(c.startDate)}</td>
-                    <td className="num">
-                      {formatMoney(c.amount, c.currency)} / {c.paidPer.toLowerCase()}
-                    </td>
-                    <td className="num">{formatMoney(c.annual, c.currency)}</td>
-                    <td>{c.reason || '—'}</td>
-                  </tr>
-                ))}
-                {engineer.compensationHistory.length === 0 && (
-                  <tr>
-                    <td colSpan={4} className="muted">
-                      No BambooHR compensation records
                     </td>
                   </tr>
                 )}

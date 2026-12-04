@@ -306,10 +306,9 @@ export function SqlView(): React.JSX.Element {
           />
         </div>
         <p className="muted small sql-hint">
-          Read-only, and salaries are never included. Runs the statement under the cursor, or the
-          selected text. Autocomplete suggests tables and columns as you type (Ctrl+Space to open
-          it); inside quotes it suggests metric, team and level names. Start with the{' '}
-          <span className="mono">v_</span> views.
+          Read-only. Runs the statement under the cursor, or the selected text. Autocomplete
+          suggests tables and columns as you type (Ctrl+Space to open it); inside quotes it suggests
+          metric, team and level names. Start with the <span className="mono">v_</span> views.
         </p>
 
         <div className="card sql-results">

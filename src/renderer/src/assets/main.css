@@ -543,12 +543,6 @@ td.heat {
   color: var(--text-secondary);
 }
 
-/* Hide-compensation mode for screen sharing */
-.hide-comp .comp {
-  filter: blur(6px);
-  user-select: none;
-}
-
 /* ---- Charts ---- */
 .bar-list {
   display: flex;

@@ -67,26 +67,6 @@ export interface SecretsUpdate {
   feedTokens?: Record<string, string>
 }
 
-export interface Salary {
-  /** Annualized amount. */
-  annual: number
-  currency: string
-  rawAmount: number
-  paidPer: string
-  effectiveDate: string
-  reason: string
-}
-
-export interface CompensationRow {
-  startDate: string
-  amount: number
-  currency: string
-  paidPer: string
-  annual: number
-  reason: string
-  type: string
-}
-
 export interface JobRow {
   date: string
   jobTitle: string
@@ -116,8 +96,6 @@ export interface Engineer {
   roleType: string
   employmentType: string
   hireDate: string
-  salary: Salary | null
-  compensationHistory: CompensationRow[]
   jobHistory: JobRow[]
   promotions: Promotion[]
 }

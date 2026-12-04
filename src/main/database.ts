@@ -12,7 +12,7 @@ import type {
 
 export type Db = Database.Database
 
-const SCHEMA_VERSION = 1
+const SCHEMA_VERSION = 2
 
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
@@ -49,8 +49,13 @@ export function openDatabase(path: string, hexKey: string): Db {
     // The first real read is what verifies the key.
     db.prepare('SELECT count(*) FROM sqlite_master').get()
     db.pragma('journal_mode = WAL')
+    // Deleted or overwritten content is zeroed in the file, not just marked free.
+    db.pragma('secure_delete = ON')
     db.exec(SCHEMA)
-    db.prepare('INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)').run(
+    const stored = db.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get() as
+      { value: string } | undefined
+    if (stored && Number(stored.value) < 2) removeSalaries(db)
+    db.prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)').run(
       'schema_version',
       String(SCHEMA_VERSION)
     )
@@ -59,6 +64,21 @@ export function openDatabase(path: string, hexKey: string): Db {
     db.close()
     throw err
   }
+}
+
+/** Engineer fields that hold pay. Versions before 2 stored them; they're never kept now. */
+const PAY_FIELDS = ['salary', 'compensationHistory']
+
+/**
+ * Version 2: the app no longer pulls salary information. Removes what earlier versions
+ * stored, then rewrites the file so no copy is left in free pages or the WAL.
+ */
+function removeSalaries(db: Db): void {
+  const paths = PAY_FIELDS.map((f) => `'$.${f}'`).join(', ')
+  db.prepare(`UPDATE engineers SET data = json_remove(data, ${paths})`).run()
+  db.pragma('wal_checkpoint(TRUNCATE)')
+  db.exec('VACUUM')
+  db.pragma('wal_checkpoint(TRUNCATE)')
 }
 
 export interface Meta {
@@ -258,7 +278,12 @@ export class Store {
   replaceEngineers(engineers: Engineer[]): void {
     this.db.prepare('DELETE FROM engineers').run()
     const insert = this.db.prepare('INSERT OR REPLACE INTO engineers (email, data) VALUES (?, ?)')
-    for (const e of engineers) insert.run(e.email, JSON.stringify(e))
+    for (const e of engineers) {
+      // Never stores pay, even from data written by an older version (e.g. its JSON files).
+      const record = { ...e } as Record<string, unknown>
+      for (const field of PAY_FIELDS) delete record[field]
+      insert.run(e.email, JSON.stringify(record))
+    }
   }
 
   // ---- Saved SQL queries (kept when synced data is deleted) ----

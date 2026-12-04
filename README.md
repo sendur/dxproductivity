@@ -1,8 +1,9 @@
 # DX Productivity
 
 A desktop app (Electron + React + TypeScript) that keeps pulling engineering
-productivity metrics from [DX](https://getdx.com) and joins them with salary
-and promotion history from BambooHR. You can slice the numbers by engineer,
+productivity metrics from [DX](https://getdx.com) and joins them with level,
+role and promotion history from BambooHR. It never pulls salary or any other
+pay information (see [No salary data](#no-salary-data)). You can slice the numbers by engineer,
 team, level, role type, employment type and metric category, see who is
 getting real value from AI, and track DORA metrics per team.
 
@@ -16,8 +17,8 @@ getting real value from AI, and track DORA metrics per team.
   time. See [Where data is stored](#where-data-is-stored).
 - **Explore.** Pick a metric, group by any dimension, and choose average,
   median, p75, total, min or max. You get a ranked bar chart, a trend line
-  across the filtered engineers, and a breakdown table with headcount,
-  average salary and promotion rate per group.
+  across the filtered engineers, and a breakdown table with headcount and
+  promotion rate per group.
 - **AI Impact.** A 2×2 with AI usage across and performance down, one dot per
   engineer. It splits engineers into **AI-accelerated** (use AI and outperform),
   **AI, not yet effective** (use AI but trail on speed or accuracy) and **not
@@ -33,15 +34,13 @@ getting real value from AI, and track DORA metrics per team.
   (Speed / Quality / Effectiveness / Impact / AI / Other) and sortable by any
   column.
 - **Engineers.** A searchable, sortable roster. Click anyone to see their
-  team path, level, salary, job history (with promotions marked), compensation
-  history, and a sparkline per metric compared with the median for their level.
+  team path, level, job history (with promotions marked), and a sparkline per metric compared with the median for their level.
 - **SQL.** Write raw SQL against the local database, with autocomplete for
   tables, columns and (inside quotes) metric, team and level names. Save and
   reopen queries, export results to CSV. See [SQL view](#sql-view).
 - **Filters.** Time window, team group, team, level, role type and
   employment type apply to every view.
-- CSV export from every view, and a **Hide compensation** toggle that blurs
-  salaries while you share your screen.
+- CSV export from every view.
 - **Explore with sample data** lets you try the app before entering any keys.
 
 ## Where each field comes from
@@ -54,7 +53,6 @@ getting real value from AI, and track DORA metrics per team.
 | Level                      | A BambooHR field you choose. If none is set, it's derived from the job title (`L4`, `IC3`, Senior, Staff, Principal…)                     |
 | Role type                  | A BambooHR field you choose. If none is set, ordered keyword rules are matched against the job title (editable in Settings)               |
 | Employment type            | BambooHR `employmentHistoryStatus` by default (Full-Time, Contractor…)                                                                    |
-| Salary                     | The latest effective row of the BambooHR **Compensation** table, annualized (hourly × 2080, monthly × 12, …)                              |
 | Promotions                 | Every job-title change between consecutive rows of the BambooHR **Job Information** table                                                 |
 
 DX and BambooHR records are joined on **work email** (case-insensitive).
@@ -85,11 +83,9 @@ launch, and kept in the OS keychain the same way the API keys are.
 
 **SQL** in the sidebar runs SQLite queries against the app's local database.
 
-- **No salaries.** Queries never touch the database file. They run on an
-  in-memory copy of the synced data that leaves out salaries and compensation
-  history entirely (no table, view or JSON field has them). The copy is
-  refreshed automatically after each sync; with years of data the first query
-  after a sync can take a few seconds.
+- **A copy of the data.** Queries never touch the database file. They run on
+  an in-memory copy of the synced data, refreshed automatically after each
+  sync; with years of data the first query after a sync can take a few seconds.
 - **Read-only.** Anything other than a read (INSERT, UPDATE, DELETE, DROP,
   ATTACH, PRAGMA…) is refused.
 - **Run** (⌘↵ / Ctrl+↵) runs the statement under the cursor, or the selected
@@ -117,6 +113,20 @@ also there.
 
 `week` is the Monday the week starts, as `YYYY-MM-DD`, so `week >= date('now',
 '-90 days')` works for date ranges.
+
+## No salary data
+
+The app doesn't pull salary, pay rates, bonuses or any other compensation from
+BambooHR:
+
+- It never requests BambooHR's Compensation table. The BambooHR client only
+  allows the Job Information table.
+- Pay fields (names like pay rate, salary, bonus, commission, equity, OTE) are
+  never requested, even if one is entered as the level, role type or employment
+  type field; Settings refuses to save one, and "Test & load fields" doesn't
+  suggest them.
+- Salary data stored by earlier versions is deleted the first time this version
+  opens the database, and the file is rewritten so no copy is left behind.
 
 ## How AI segments work
 
@@ -193,7 +203,8 @@ query's Share menu, and add it in **Settings → + Add feed**. Datafeeds return 
 
 **BambooHR API key and subdomain.** In BambooHR, click your avatar → API
 Keys → Add New Key. The key has the same access you do, so it needs
-permission to read the Compensation and Job Information tables. Your
+permission to read the Job Information table. It doesn't need (and the app
+never reads) compensation. Your
 subdomain is the `acme` in `https://acme.bamboohr.com`. You can also paste
 the whole URL. Click **Test & load fields** to check the key and get
 suggestions for the level and role-type fields.
@@ -243,8 +254,8 @@ first sync starts a few seconds later.
   closed runs at launch and fetches every week since the last one. A failed
   sync is retried after 15 minutes.
 - **Sync now** (top bar): fetches this week and last week from DX and re-pulls
-  all BambooHR tables. Scheduled syncs re-pull the BambooHR compensation and job
-  tables at most every 12 hours.
+  BambooHR job history. Scheduled syncs re-pull job history at most every 12
+  hours.
 - **Full reload** (Settings → Data): pick a range and the app re-fetches every
   week in it from DX, one week per request, replacing what's stored for those
   weeks, and re-pulls all of BambooHR. Weeks older than the range are kept. Use
@@ -309,14 +320,14 @@ src/
   main/              Electron main process
     sync.ts            Sync orchestration + continuous scheduler
     dxApi.ts           DX Web API client (teams, datafeeds)
-    bambooApi.ts       BambooHR client (employee report, compensation/jobInfo tables)
+    bambooApi.ts       BambooHR client (employee report, jobInfo table; never pay data)
     transform.ts       Pure parsing: datafeed rows → metrics, levels, role types, promotions
     secureStore.ts     Keychain-encrypted storage for API keys and the database key
     database.ts        Encrypted SQLite schema and queries (SQLCipher)
     dataStore.ts       Opens the database, migrates old JSON files, loads data by window
     settingsStore.ts   Non-secret settings
     sampleData.ts      Fake org for "Explore with sample data"
-    sqlRunner.ts       SQL view: salary-free in-memory copy, views, query guard
+    sqlRunner.ts       SQL view: in-memory copy, views, query guard
     sqlService.ts      Runs SQL-view queries in a separate process (sqlWorker.ts)
     ipcHandlers.ts     IPC surface exposed to the renderer
   preload/           contextBridge bridge (window.api)
@@ -332,8 +343,8 @@ test/                Vitest unit tests
 - The DX token, feed tokens and BambooHR key are encrypted with Electron's
   `safeStorage` (macOS Keychain / Windows DPAPI / libsecret). They're stored
   in the app's user-data folder and never sent to the UI process.
-- All synced data (metrics, teams, engineers, salaries, job and
-  compensation history) is in an encrypted database. See
+- All synced data (metrics, teams, engineers, job history) is in an
+  encrypted database. See
   [Where data is stored](#where-data-is-stored).
 - If the OS provides no keychain encryption (some headless Linux setups), the
   keys, including the database key, are stored base64-encoded instead. Treat

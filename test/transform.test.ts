@@ -1,17 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
-  annualize,
   datafeedParams,
   pageReachesWeek,
   periodColumnFor,
   weekStart,
   assignTeams,
-  currentSalary,
   deriveLevel,
   deriveRoleType,
   detectPromotions,
   extractMetrics,
-  parseCompensation,
+  isPayField,
   parseDatafeed,
   parseJobInfo,
   teamResolver
@@ -205,22 +203,31 @@ describe('levels and role types', () => {
   })
 })
 
-describe('compensation and promotions', () => {
-  it('annualizes pay rates', () => {
-    expect(annualize(50, 'Hour')).toBe(104000)
-    expect(annualize(10000, 'Month')).toBe(120000)
-    expect(annualize(150000, 'Year')).toBe(150000)
-  })
-
-  it('parses compensation rows and picks the current effective salary', () => {
-    const history = parseCompensation([
-      { startDate: '2027-01-01', rate: { value: '200000.00', currency: 'USD' }, paidPer: 'Year' },
-      { startDate: '2024-01-01', rate: '150000.00 USD', paidPer: 'Year', reason: 'New Hire' },
-      { startDate: '2025-06-01', rate: { value: '175000', currency: 'USD' }, paidPer: 'Year' },
-      { startDate: '2025-07-01', rate: null }
+describe('pay fields and promotions', () => {
+  it('recognizes BambooHR pay fields by name', () => {
+    for (const f of [
+      'payRate',
+      'payType',
+      'Annual Salary',
+      'bonus_amount',
+      'commission',
+      'OTE',
+      'compensationChange',
+      'Stock Grants'
     ])
-    expect(history.map((h) => h.amount)).toEqual([150000, 175000, 200000])
-    expect(currentSalary(history, '2026-10-19')?.annual).toBe(175000)
+      expect(isPayField(f), f).toBe(true)
+    for (const f of [
+      'employmentHistoryStatus',
+      'jobTitle',
+      'promotedOn',
+      'Notes',
+      'remote',
+      'accurateLevel',
+      'company',
+      '4047',
+      ''
+    ])
+      expect(isPayField(f), f).toBe(false)
   })
 
   it('treats job title changes as promotions', () => {

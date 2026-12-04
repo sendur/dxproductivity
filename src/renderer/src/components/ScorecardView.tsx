@@ -10,7 +10,7 @@ import {
   type Dimension,
   type TimeWindow
 } from '../utils/analytics'
-import { formatMoney, formatNumber } from '../utils/format'
+import { formatNumber } from '../utils/format'
 import {
   METRIC_CATEGORIES,
   type Dataset,
@@ -25,7 +25,7 @@ interface Props {
   onSelectEngineer: (email: string) => void
 }
 
-type SortKey = 'group' | 'count' | 'salary' | 'promoted' | string
+type SortKey = 'group' | 'count' | 'promoted' | string
 
 /** Groups x metrics matrix; each metric column is shaded by its own min..max. */
 export function ScorecardView({
@@ -74,8 +74,6 @@ export function ScorecardView({
           : a.group.key.localeCompare(b.group.key)
     } else if (sort.key === 'count') {
       cmp = a.group.engineers.length - b.group.engineers.length
-    } else if (sort.key === 'salary') {
-      cmp = (a.group.avgSalary ?? -Infinity) - (b.group.avgSalary ?? -Infinity)
     } else if (sort.key === 'promoted') {
       cmp = a.group.promotedLast12mo - b.group.promotedLast12mo
     } else {
@@ -99,14 +97,12 @@ export function ScorecardView({
     const head = [
       DIMENSIONS[dimension],
       'Engineers',
-      'Avg salary',
       'Promoted last 12 mo',
       ...metrics.map((m) => `${m.name} (${m.category})`)
     ]
     const rows = sorted.map((r) => [
       r.group.key,
       r.group.engineers.length,
-      r.group.avgSalary === null ? null : Math.round(r.group.avgSalary),
       r.group.promotedLast12mo,
       ...r.cells
     ])
@@ -183,7 +179,6 @@ export function ScorecardView({
               <tr>
                 {header('group', DIMENSIONS[dimension], false)}
                 {header('count', 'Engineers')}
-                {header('salary', 'Avg salary')}
                 {header('promoted', 'Promoted (12 mo)')}
                 {metrics.map((m) => (
                   <th
@@ -214,12 +209,6 @@ export function ScorecardView({
                 >
                   <td>{r.group.key}</td>
                   <td className="num">{r.group.engineers.length}</td>
-                  <td className="num comp">
-                    {formatMoney(
-                      r.group.avgSalary,
-                      r.group.engineers.find((e) => e.salary)?.salary?.currency
-                    )}
-                  </td>
                   <td className="num">{r.group.promotedLast12mo}</td>
                   {r.cells.map((v, i) => {
                     const { min, max } = ranges[i]

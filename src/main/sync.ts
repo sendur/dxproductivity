@@ -7,14 +7,13 @@ import { getBambooApiKey, getDxApiToken, getFeedToken } from './secureStore'
 import { nextSyncTime, weeksToFetch } from './schedule'
 import {
   assignTeams,
-  currentSalary,
   deriveLevel,
   deriveRoleType,
   detectPromotions,
   extractMetrics,
-  parseCompensation,
   parseJobInfo,
   teamPaths,
+  isPayField,
   pageReachesWeek,
   teamResolver,
   weekStart,
@@ -22,7 +21,7 @@ import {
 } from './transform'
 import type { Engineer, MetricDef, SyncStatus, TeamInfo } from '../shared/types'
 
-/** BambooHR compensation/job tables change rarely; scheduled syncs re-pull them at most this often. */
+/** BambooHR job history changes rarely; scheduled syncs re-pull them at most this often. */
 const HR_TABLE_TTL_MS = 12 * 60 * 60 * 1000
 
 let status: SyncStatus = {
@@ -113,7 +112,7 @@ export interface SyncOptions {
    * all teams, and all BambooHR data, ignoring BambooHR's 12-hour cache.
    */
   reloadWeeks?: number
-  /** Re-pull BambooHR compensation and job history even if fetched recently. */
+  /** Re-pull BambooHR job history even if fetched recently. */
   forceBamboo?: boolean
 }
 
@@ -237,8 +236,6 @@ async function syncOnce(
       roleType: prev?.roleType ?? 'Other',
       employmentType: prev?.employmentType ?? 'Unknown',
       hireDate: prev?.hireDate ?? '',
-      salary: prev?.salary ?? null,
-      compensationHistory: prev?.compensationHistory ?? [],
       jobHistory: prev?.jobHistory ?? [],
       promotions: prev?.promotions ?? []
     })
@@ -251,7 +248,17 @@ async function syncOnce(
   if (bambooKey && subdomain) {
     try {
       stage('Loading BambooHR employees')
-      const optionalFields = [levelField, roleTypeField, employmentTypeField].filter(Boolean)
+      // Custom fields that hold pay (e.g. payRate, or a custom field named "Bonus") are
+      // never requested, even if one is entered in Settings.
+      let optionalFields = [levelField, roleTypeField, employmentTypeField].filter(
+        (f) => f && !isPayField(f)
+      )
+      if (optionalFields.length > 0) {
+        // Also checks display names (a custom field's alias or id may not say "pay").
+        // If the field list can't be read, the name check above still applies.
+        const pay = await bambooApi.payFieldKeys(subdomain, bambooKey).catch(() => null)
+        if (pay) optionalFields = optionalFields.filter((f) => !pay.has(f))
+      }
       const report = await bambooApi.employeeReport(subdomain, bambooKey, [
         'displayName',
         'firstName',
@@ -298,24 +305,16 @@ async function syncOnce(
       const stale =
         !hrTablesFetchedAt || Date.now() - Date.parse(hrTablesFetchedAt) > HR_TABLE_TTL_MS
       if (force || stale) {
-        let compDenied = false
         let jobDenied = false
         let done = 0
         await mapLimit(matched, 4, async (engineer) => {
           const id = engineer.bambooId!
-          const [comp, jobs] = await Promise.all([
-            bambooApi.employeeTable(subdomain, bambooKey, id, 'compensation'),
-            bambooApi.employeeTable(subdomain, bambooKey, id, 'jobInfo')
-          ])
-          if (comp === null) compDenied = true
+          const jobs = await bambooApi.employeeTable(subdomain, bambooKey, id, 'jobInfo')
           if (jobs === null) jobDenied = true
-          engineer.compensationHistory = parseCompensation(comp ?? [])
-          engineer.salary = currentSalary(engineer.compensationHistory, today)
           engineer.jobHistory = parseJobInfo(jobs ?? [])
           engineer.promotions = detectPromotions(engineer.jobHistory)
-          stage(`Loading BambooHR salaries & promotions (${++done}/${matched.length})`)
+          stage(`Loading BambooHR job history (${++done}/${matched.length})`)
         })
-        if (compDenied) warnings.push('BambooHR API key cannot read the Compensation table')
         if (jobDenied) warnings.push('BambooHR API key cannot read the Job Information table')
         hrTablesFetchedAt = new Date().toISOString()
       }
@@ -323,7 +322,7 @@ async function syncOnce(
       warnings.push(`BambooHR not refreshed: ${(err as Error).message}`)
     }
   } else {
-    warnings.push('BambooHR is not configured — levels, salaries and promotions are unavailable')
+    warnings.push('BambooHR is not configured — levels and promotions are unavailable')
   }
 
   stage('Saving')

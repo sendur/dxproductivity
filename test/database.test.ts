@@ -21,16 +21,7 @@ function engineer(email: string, name: string): Engineer {
     level: 'L4',
     roleType: 'Backend',
     employmentType: 'Full-Time',
-    hireDate: '',
-    salary: {
-      annual: 187654,
-      currency: 'USD',
-      rawAmount: 187654,
-      paidPer: 'Year',
-      effectiveDate: '',
-      reason: ''
-    },
-    compensationHistory: [],
+    hireDate: '2019-04-12',
     jobHistory: [],
     promotions: []
   }
@@ -71,7 +62,7 @@ describe('encryption', () => {
     store.db.pragma('wal_checkpoint(TRUNCATE)')
     const raw = readFileSync(path)
     expect(raw.subarray(0, 15).toString('latin1')).not.toBe('SQLite format 3')
-    for (const secret of ['ava@acme.com', 'Ava Kim', '187654']) {
+    for (const secret of ['ava@acme.com', 'Ava Kim', '2019-04-12']) {
       expect(raw.includes(secret)).toBe(false)
     }
     store.db.close()
@@ -149,6 +140,32 @@ describe('history', () => {
         .sort()
     ).toEqual(['f10:prs 2026-12-03', 'f1:prs 2026-01-05', 'f1:prs 2026-11-23'])
     expect(store.getTeamPoints(null)).toEqual([])
+  })
+
+  it('removes salaries stored by older versions when the database is opened', () => {
+    const legacy = { ...engineer('ava@acme.com', 'Ava Kim'), salary: { annual: 187654 } }
+    store.db
+      .prepare('INSERT INTO engineers (email, data) VALUES (?, ?)')
+      .run(
+        legacy.email,
+        JSON.stringify({ ...legacy, compensationHistory: [{ amount: 187654, reason: 'Merit' }] })
+      )
+    store.db.prepare("UPDATE meta SET value = '1' WHERE key = 'schema_version'").run()
+    store.db.close()
+    store = new Store(openDatabase(path, KEY))
+    const data = (store.db.prepare('SELECT data FROM engineers').get() as { data: string }).data
+    expect(data).toContain('Ava Kim')
+    expect(data).not.toMatch(/187654|salary|compensation|Merit/)
+    expect(store.getEngineers()[0].name).toBe('Ava Kim')
+  })
+
+  it('never stores pay fields, even when given them', () => {
+    store.replaceEngineers([
+      { ...engineer('a@x.com', 'A'), salary: { annual: 1 }, compensationHistory: [] } as Engineer
+    ])
+    const data = (store.db.prepare('SELECT data FROM engineers').get() as { data: string }).data
+    expect(JSON.parse(data)).not.toHaveProperty('salary')
+    expect(JSON.parse(data)).not.toHaveProperty('compensationHistory')
   })
 
   it('loads a window plus each metric’s latest period, even when it is older', () => {

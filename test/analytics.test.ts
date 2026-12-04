@@ -27,8 +27,6 @@ function engineer(email: string, patch: Partial<Engineer> = {}): Engineer {
     roleType: 'Backend',
     employmentType: 'Full-Time',
     hireDate: '',
-    salary: null,
-    compensationHistory: [],
     jobHistory: [],
     promotions: [],
     ...patch
@@ -74,14 +72,6 @@ describe('filtering and grouping', () => {
   const engineers = [
     engineer('a', {
       level: 'L5',
-      salary: {
-        annual: 200000,
-        currency: 'USD',
-        rawAmount: 200000,
-        paidPer: 'Year',
-        effectiveDate: '',
-        reason: ''
-      },
       promotions: [{ date: '2026-03-01', fromTitle: 'x', toTitle: 'y' }]
     }),
     engineer('b', { teamName: 'Growth', teamPath: ['Product', 'Growth'] }),
@@ -98,7 +88,7 @@ describe('filtering and grouping', () => {
     ).toEqual(['a', 'b'])
   })
 
-  it('groups with metric, salary and promotion rollups', () => {
+  it('groups with metric and promotion rollups', () => {
     const groups = groupBy(
       engineers,
       'team',
@@ -110,7 +100,6 @@ describe('filtering and grouping', () => {
     expect(payments.engineers).toHaveLength(2)
     expect(payments.withData).toBe(1)
     expect(payments.value).toBe(3)
-    expect(payments.avgSalary).toBe(200000)
     expect(payments.promotedLast12mo).toBe(1)
     expect(groups.find((g) => g.key === 'Product')).toBeUndefined()
     expect(groupBy(engineers, 'teamGroup', new Map(), 'avg')[0].key).toBe('Product')

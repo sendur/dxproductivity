@@ -1,6 +1,5 @@
 // Pure data-shaping helpers (no Electron imports) so they can be unit tested.
 import type {
-  CompensationRow,
   DxFeedConfig,
   JobRow,
   MetricCategory,
@@ -8,7 +7,6 @@ import type {
   MetricPoint,
   Promotion,
   RoleRule,
-  Salary,
   TeamMetricPoint
 } from '../shared/types'
 
@@ -355,71 +353,39 @@ export function deriveRoleType(jobTitle: string, rules: RoleRule[]): string {
   return 'Other'
 }
 
-const PERIODS_PER_YEAR: Record<string, number> = {
-  hour: 2080,
-  day: 260,
-  week: 52,
-  month: 12,
-  quarter: 4,
-  year: 1
-}
+/**
+ * BambooHR fields that hold pay. The app never requests them, even if one is entered as
+ * the level, role type or employment type field.
+ */
+const PAY_WORDS = new Set([
+  'pay',
+  'payrate',
+  'salary',
+  'salaries',
+  'wage',
+  'wages',
+  'compensation',
+  'comp',
+  'bonus',
+  'bonuses',
+  'commission',
+  'commissions',
+  'equity',
+  'stock',
+  'ote'
+])
 
-export function annualize(amount: number, paidPer: string): number {
-  const key = paidPer.trim().toLowerCase().replace(/ly$/, '')
-  return amount * (PERIODS_PER_YEAR[key] ?? 1)
-}
-
-/** BambooHR money values come back as `{ value, currency }` or "120000.00 USD". */
-function parseMoney(rate: unknown): { amount: number; currency: string } | null {
-  if (rate && typeof rate === 'object') {
-    const r = rate as { value?: unknown; currency?: unknown }
-    const amount = toNumber(r.value)
-    return amount === null ? null : { amount, currency: String(r.currency ?? 'USD') }
-  }
-  if (typeof rate === 'string') {
-    const amount = toNumber(rate.replace(/[A-Z]{3}/g, ''))
-    const currency = rate.match(/[A-Z]{3}/)?.[0] ?? 'USD'
-    return amount === null ? null : { amount, currency }
-  }
-  return null
+/** Whether a field name (e.g. "payRate", "Annual Salary", "bonus_amount") refers to pay. */
+export function isPayField(name: string): boolean {
+  return name
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .split(/[^a-z]+/)
+    .some((word) => PAY_WORDS.has(word))
 }
 
 function str(value: unknown): string {
   return value === null || value === undefined ? '' : String(value).trim()
-}
-
-export function parseCompensation(rows: Row[]): CompensationRow[] {
-  const out: CompensationRow[] = []
-  for (const row of rows) {
-    const money = parseMoney(row.rate)
-    if (!money) continue
-    const paidPer = str(row.paidPer) || 'Year'
-    out.push({
-      startDate: str(row.startDate),
-      amount: money.amount,
-      currency: money.currency,
-      paidPer,
-      annual: annualize(money.amount, paidPer),
-      reason: str(row.reason),
-      type: str(row.type)
-    })
-  }
-  return out.sort((a, b) => a.startDate.localeCompare(b.startDate))
-}
-
-/** The latest compensation row that has already taken effect. */
-export function currentSalary(history: CompensationRow[], today: string): Salary | null {
-  const effective = history.filter((r) => !r.startDate || r.startDate <= today)
-  const row = effective[effective.length - 1]
-  if (!row) return null
-  return {
-    annual: row.annual,
-    currency: row.currency,
-    rawAmount: row.amount,
-    paidPer: row.paidPer,
-    effectiveDate: row.startDate,
-    reason: row.reason
-  }
 }
 
 export function parseJobInfo(rows: Row[]): JobRow[] {

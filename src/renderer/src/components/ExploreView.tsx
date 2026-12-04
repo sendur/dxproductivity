@@ -15,7 +15,7 @@ import {
   type Dimension,
   type TimeWindow
 } from '../utils/analytics'
-import { formatMoney, formatNumber } from '../utils/format'
+import { formatNumber } from '../utils/format'
 import { METRIC_CATEGORIES, type Dataset, type Engineer } from '../../../shared/types'
 
 interface Props {
@@ -60,7 +60,6 @@ export function ExploreView({
     withValues.map((e) => values.get(e.email)!),
     aggregation
   )
-  const salaried = engineers.filter((e) => e.salary)
   const today = new Date().toISOString().slice(0, 10)
   const promoted = engineers.filter((e) => promotedWithin(e, 365, today)).length
 
@@ -70,7 +69,6 @@ export function ExploreView({
       'Engineers',
       'Engineers with data',
       `${metric.name} (${AGGREGATIONS[aggregation]})`,
-      'Avg salary',
       'Promoted last 12 mo'
     ]
     const rows = groups.map((g) => [
@@ -78,7 +76,6 @@ export function ExploreView({
       g.engineers.length,
       g.withData,
       g.value,
-      g.avgSalary === null ? null : Math.round(g.avgSalary),
       g.promotedLast12mo
     ])
     window.api.exportCsv(`${metric.name} by ${DIMENSIONS[dimension]}.csv`, toCsv(header, rows))
@@ -153,18 +150,6 @@ export function ExploreView({
           <div className="sub">{groups.length} groups</div>
         </div>
         <div className="stat">
-          <div className="label">Average salary</div>
-          <div className="value comp">
-            {formatMoney(
-              salaried.length
-                ? salaried.reduce((s, e) => s + e.salary!.annual, 0) / salaried.length
-                : null,
-              salaried[0]?.salary?.currency
-            )}
-          </div>
-          <div className="sub">{salaried.length} with BambooHR comp</div>
-        </div>
-        <div className="stat">
           <div className="label">Promoted, last 12 months</div>
           <div className="value">{promoted}</div>
           <div className="sub">
@@ -223,7 +208,6 @@ export function ExploreView({
                 <th className="num">Engineers</th>
                 <th className="num">With data</th>
                 <th className="num">{metric.name}</th>
-                <th className="num">Avg salary</th>
                 <th className="num">Promoted (12 mo)</th>
                 <th className="num">Promotion rate</th>
               </tr>
@@ -239,9 +223,6 @@ export function ExploreView({
                   <td className="num">{g.engineers.length}</td>
                   <td className="num">{g.withData}</td>
                   <td className="num">{formatNumber(g.value)}</td>
-                  <td className="num comp">
-                    {formatMoney(g.avgSalary, g.engineers.find((e) => e.salary)?.salary?.currency)}
-                  </td>
                   <td className="num">{g.promotedLast12mo}</td>
                   <td className="num">
                     {formatNumber((g.promotedLast12mo / g.engineers.length) * 100, 0)}%

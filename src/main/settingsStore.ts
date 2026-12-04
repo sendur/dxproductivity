@@ -1,3 +1,4 @@
+import { isPayField } from './transform'
 import { readJson, writeJson, getFeedToken, removeFeedToken } from './secureStore'
 import { DEFAULT_ROLE_RULES } from '../shared/defaults'
 import { checkDxBaseUrl, normalizeSubdomain } from './urls'
@@ -44,6 +45,17 @@ export function saveSettings(settings: AppSettings): AppSettings {
   const keptIds = new Set(settings.dx.feeds.map((f) => f.id))
   for (const feed of previous.dx.feeds) {
     if (!keptIds.has(feed.id)) removeFeedToken(feed.id)
+  }
+  for (const [label, value] of [
+    ['Level field', settings.bamboo.levelField],
+    ['Role type field', settings.bamboo.roleTypeField],
+    ['Employment type field', settings.bamboo.employmentTypeField]
+  ]) {
+    if (isPayField(value)) {
+      throw new Error(
+        `${label}: "${value}" is a pay field. The app doesn't read salary information.`
+      )
+    }
   }
   const toStore = {
     ...settings,

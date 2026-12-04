@@ -134,8 +134,8 @@ export function SettingsView({ dataset, onSaved }: Props): React.JSX.Element {
       <div className="banner">
         <span className="grow">
           API keys and feed tokens are encrypted with your OS keychain and stored only on this
-          computer. All synced data (metrics, salaries, job history) is kept in a local database
-          that&apos;s encrypted too, and history is kept until you remove a feed.
+          computer. All synced data (metrics, job history) is kept in a local database that&apos;s
+          encrypted too, and history is kept until you remove a feed.
         </span>
         {savedAt && <span className="saved-flash">Saved ✓</span>}
         {saveError && <span className="test-result fail">Not saved: {saveError}</span>}
@@ -416,7 +416,7 @@ export function SettingsView({ dataset, onSaved }: Props): React.JSX.Element {
           </div>
           <span className="hint">
             In BambooHR: your avatar → API Keys → Add New Key. The key acts as you, so you need
-            access to the Compensation and Job Information tables.{' '}
+            access to the Job Information table. The app never requests salary or other pay data.{' '}
             <TestResult result={tests.bamboo ?? null} />
           </span>
           <label htmlFor="level-field">Level field</label>
@@ -566,9 +566,9 @@ export function SettingsView({ dataset, onSaved }: Props): React.JSX.Element {
         <span className="muted">
           Re-fetches every week in the range from DX, one week per request (datafeeds return at most
           1,000 rows), and replaces what&apos;s stored for those weeks. It also refreshes all DX
-          teams and all BambooHR employees, salaries and job history. Weeks older than the range are
-          kept. Use it to load history the first time, or after changing a query. Feeds must use the
-          queries in dx-queries/, which page by week with $weeks_ago.
+          teams and all BambooHR employees and job history. Weeks older than the range are kept. Use
+          it to load history the first time, or after changing a query. Feeds must use the queries
+          in dx-queries/, which page by week with $weeks_ago.
         </span>
         <div className="row">
           <button className="btn" onClick={() => window.api.data.loadSample()}>
