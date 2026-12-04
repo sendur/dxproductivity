@@ -357,6 +357,9 @@ async function syncFeed(
   const store = dataStore.getStore()
   const feedToken = getFeedToken(feed.id) ?? ''
   let defs: MetricDef[] = []
+  // Every period this run fetched, so a completed full reload can drop stale ones.
+  const fetched = new Set<string>()
+  let completed = false
   for (let weeksAgo = 0; weeksAgo <= weeksBack; weeksAgo++) {
     out.stage(
       weeksBack > 1
@@ -379,6 +382,13 @@ async function syncFeed(
       out.warnings.push(...page.warnings)
     }
     const periods = [...page.points, ...page.teamPoints].map((p) => p.period)
+    if (paged && weeksAgo === 0 && rows.length > 0 && !page.periodColumn) {
+      // Without a period column every week would be stored under today's date.
+      out.warnings.push(
+        `${feed.name}: no period column, so only one week can be stored. In Settings, set its Period column to "week".`
+      )
+      paged = false
+    }
     if (paged && !pageReachesWeek(periods, weekStart(today, weeksAgo))) {
       // The query ignores $weeks_ago; this page repeats recent weeks already stored.
       if (reload) {
@@ -396,9 +406,18 @@ async function syncFeed(
       store.upsertPoints(page.points)
       store.upsertTeamPoints(page.teamPoints)
     })
+    for (const p of periods) fetched.add(p)
     if (!paged) break
+    if (weeksAgo === weeksBack) completed = true
     // Be gentle with the DX API when walking back through many weeks.
     if (weeksAgo < weeksBack) await new Promise((r) => setTimeout(r, 200))
+  }
+  if (reload && completed) {
+    // Values stored in the reloaded range under periods DX didn't return (e.g. sync dates
+    // saved before the feed had a period column) would show up as extra points.
+    store.transaction(() =>
+      store.deleteFeedPeriodsNotIn(feed.id, weekStart(today, weeksBack), [...fetched])
+    )
   }
   return defs
 }

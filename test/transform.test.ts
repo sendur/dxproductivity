@@ -3,6 +3,7 @@ import {
   annualize,
   datafeedParams,
   pageReachesWeek,
+  periodColumnFor,
   weekStart,
   assignTeams,
   currentSalary,
@@ -270,5 +271,32 @@ describe('weekly paging', () => {
     expect(pageReachesWeek(['2026-09-22'], '2026-09-21')).toBe(true) // non-Monday periods
     expect(pageReachesWeek(['2026-11-23', '2026-11-30'], '2026-09-21')).toBe(false)
     expect(pageReachesWeek([], '2026-09-21')).toBe(true)
+  })
+})
+
+describe('period column detection', () => {
+  it('uses the configured column, else a week/period/date column', () => {
+    expect(periodColumnFor('wk', ['email', 'week'])).toBe('wk')
+    expect(periodColumnFor('', ['email', 'week', 'week_end', 'prs'])).toBe('week')
+    expect(periodColumnFor('  ', ['Email', 'Period'])).toBe('Period')
+    expect(periodColumnFor('', ['email', 'prs'])).toBe('')
+  })
+  it('stores each row under its week when the setting is blank', () => {
+    const out = extractMetrics(
+      { ...feed, periodColumn: '' },
+      [
+        { email: 'a@x.com', week: '2026-11-23', week_end: '2026-11-30', prs: '3' },
+        { email: 'a@x.com', week: '2026-11-30T00:00:00Z', week_end: '2026-12-07', prs: '4' }
+      ],
+      '2026-12-04'
+    )
+    expect(out.periodColumn).toBe('week')
+    expect(out.metrics.map((m) => m.name)).toEqual(['Prs'])
+    expect(out.points.map((p) => p.period)).toEqual(['2026-11-23', '2026-11-30'])
+  })
+  it('falls back to the sync date when there is no period column', () => {
+    const out = extractMetrics(feed, [{ email: 'a@x.com', prs: '3' }], '2026-12-04')
+    expect(out.periodColumn).toBe('')
+    expect(out.points[0].period).toBe('2026-12-04')
   })
 })

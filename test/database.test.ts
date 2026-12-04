@@ -133,6 +133,24 @@ describe('history', () => {
     expect(store.getTeamPoints(null)).toEqual([])
   })
 
+  it('after a full reload, drops periods in the range that DX did not return', () => {
+    store.upsertPoints([
+      { metric: 'f1:prs', email: 'a', period: '2026-11-23', value: 1 },
+      { metric: 'f1:prs', email: 'a', period: '2026-12-03', value: 9 }, // stored under a sync date
+      { metric: 'f1:prs', email: 'a', period: '2026-01-05', value: 2 }, // older than the range
+      { metric: 'f10:prs', email: 'a', period: '2026-12-03', value: 3 } // another feed
+    ])
+    store.upsertTeamPoints([{ metric: 'f1:deploys', team: 'Web', period: '2026-12-03', value: 4 }])
+    store.deleteFeedPeriodsNotIn('f1', '2026-09-07', ['2026-11-23', '2026-11-30'])
+    expect(
+      store
+        .getPoints(null)
+        .map((p) => `${p.metric} ${p.period}`)
+        .sort()
+    ).toEqual(['f10:prs 2026-12-03', 'f1:prs 2026-01-05', 'f1:prs 2026-11-23'])
+    expect(store.getTeamPoints(null)).toEqual([])
+  })
+
   it('loads a window plus each metric’s latest period, even when it is older', () => {
     store.upsertPoints([
       { metric: 'fresh', email: 'a', period: '2026-09-01', value: 1 },

@@ -297,7 +297,7 @@ export function SettingsView({ dataset, onSaved }: Props): React.JSX.Element {
                   </label>
                 )}
                 <label className="control">
-                  Period column (blank = sync date)
+                  Period column (blank = detect, e.g. week)
                   <input
                     type="text"
                     value={feed.periodColumn}

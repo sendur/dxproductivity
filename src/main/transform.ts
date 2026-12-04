@@ -100,6 +100,23 @@ export function pageReachesWeek(periods: string[], expected: string): boolean {
   return periods.some((p) => p <= latestAllowed.toISOString().slice(0, 10))
 }
 
+/** Column names used as the period when a feed's Period column is left blank, in order. */
+const PERIOD_COLUMNS = ['week', 'week_start', 'period', 'date', 'day', 'month']
+
+/**
+ * The column holding each row's period: the feed's setting, or when that's blank, a
+ * column named like week/period/date (the dx-queries return `week`). '' = none, so rows
+ * are stored under the sync date.
+ */
+export function periodColumnFor(configured: string, columns: string[]): string {
+  if (configured.trim()) return configured.trim()
+  for (const name of PERIOD_COLUMNS) {
+    const match = columns.find((c) => c.toLowerCase() === name)
+    if (match) return match
+  }
+  return ''
+}
+
 /** Coerces dates/timestamps/"2026-03"-style strings to YYYY-MM-DD where possible. */
 export function toPeriod(value: unknown, fallback: string): string {
   if (value === null || value === undefined || value === '') return fallback
@@ -149,6 +166,8 @@ export function extractMetrics(
   points: MetricPoint[]
   teamPoints: TeamMetricPoint[]
   warnings: string[]
+  /** The period column used, '' when rows were stored under the sync date. */
+  periodColumn?: string
 } {
   const warnings: string[] = []
   const empty = { metrics: [], points: [], teamPoints: [] }
@@ -164,7 +183,7 @@ export function extractMetrics(
     warnings.push(`${feed.name}: ${what} column "${keyColumn}" not found in ${columns.join(', ')}`)
     return { ...empty, warnings }
   }
-  const periodColumn = feed.periodColumn.trim()
+  const periodColumn = periodColumnFor(feed.periodColumn, columns)
   if (periodColumn && !columns.includes(periodColumn)) {
     warnings.push(`${feed.name}: period column "${periodColumn}" not found; using sync date`)
   }
@@ -235,7 +254,13 @@ export function extractMetrics(
       `${feed.name}: ${unknownTeams.size} team value(s) don't match a DX team (e.g. "${[...unknownTeams][0]}")`
     )
   }
-  return { metrics, points, teamPoints, warnings }
+  return {
+    metrics,
+    points,
+    teamPoints,
+    warnings,
+    periodColumn: columns.includes(periodColumn) ? periodColumn : ''
+  }
 }
 
 // ---- Teams ----

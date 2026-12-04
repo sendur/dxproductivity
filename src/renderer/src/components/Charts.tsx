@@ -109,8 +109,9 @@ export function TrendChart({
   if (!drawable) {
     return (
       <div className="muted" ref={containerRef}>
-        A trend appears once there are at least two periods of data (each sync adds one if your DX
-        query has no period column).
+        {data.length === 1
+          ? `Only one week (${formatDate(data[0].period)}) is stored in this time window. Pick a longer window, or load history with Settings → Data → Full reload.`
+          : 'No data in this time window.'}
       </div>
     )
   }

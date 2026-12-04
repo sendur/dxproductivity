@@ -180,6 +180,22 @@ export class Store {
     }
   }
 
+  /**
+   * After a full reload: removes the feed's values from `since` onward whose period DX
+   * didn't return in the reload (`keep`), such as entries stored under a sync date.
+   */
+  deleteFeedPeriodsNotIn(feedId: string, since: string, keep: string[]): void {
+    const prefix = `${feedId}:`
+    for (const table of ['points', 'team_points']) {
+      this.db
+        .prepare(
+          `DELETE FROM ${table} WHERE substr(metric, 1, length(?)) = ?
+             AND period >= ? AND period NOT IN (SELECT value FROM json_each(?))`
+        )
+        .run(prefix, prefix, since, JSON.stringify([...new Set(keep)]))
+    }
+  }
+
   /** Drops stored values for metrics that no longer exist (e.g. a removed feed). */
   deletePointsExcept(liveMetricKeys: string[]): void {
     const keys = JSON.stringify(liveMetricKeys)
